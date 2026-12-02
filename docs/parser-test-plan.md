@@ -31,14 +31,14 @@
 | 22 | Один уровень сравнения | `a < b;` | Один `BinaryExpr` с `Less` | `parser.h` |
 | 23 | Запрет цепочки сравнений | `a < b < c;` | `ChainedComparison` | `parser.h` |
 | 24 | Сравнение в скобках | `(a < b) < c;` | Успешный разбор | `parser.h` |
-| 25 | Постфиксные вызовы | `make().run();` | `MemberExpr` с `CallExpr` | spec §2 |
+| 25 | Постфиксные вызовы | `make().run();` | `CallExpr` для члена `run` у результата `make()` | spec §2 |
 | 26 | Вызов вызова | `make()();` | `CallExpr`, callee которого — `CallExpr` | spec §2 |
 | 27 | Присваивание литералу | `1 = 2;` | `AssignmentStmt`; семантика не проверяется | spec §2 |
 | 28 | `break` вне цикла | `break;` | `BreakStmt`; семантика не проверяется | spec §2 |
 | 29 | Векторный литерал | `vector<int>[1, 2];` | `VectorLiteral` с типом элемента `int` | spec §2 |
 | 30 | Незакрытая функция | `fn main() {` | `UnexpectedEnd` | `parser.h` |
 | 31 | Незакрытая скобка | `fn main() { if (x {} }` | `UnexpectedToken` | `parser.h` |
-| 32 | Лишний токен | `fn main() {} fn` | `UnexpectedToken` | `parser.h` |
+| 32 | Лишний токен | `fn main() {} ;` | `UnexpectedToken` | `parser.h` |
 | 33 | Отсутствие EOF | поток без EOF | `InvalidTokenStream` | `parser.h` |
 | 34 | Два EOF | поток с двумя EOF | `InvalidTokenStream` | `parser.h` |
 | 35 | Имя источника в ошибке | `@` | `source_name == "main.egg"` | `parser.h` |

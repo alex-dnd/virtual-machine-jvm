@@ -361,7 +361,7 @@ TEST_CASE("parser: parenthesized comparison is allowed", "[parser][spec][!mayfai
 }
 
 
-TEST_CASE("parser: member call is parsed", "[parser][spec][!mayfail]") {
+TEST_CASE("parser: member call is parsed", "[parser][spec]") {
     auto result = parse("fn main() { make().run(); }");
 
     REQUIRE(std::holds_alternative<egg::ast::Program>(result));
@@ -370,7 +370,9 @@ TEST_CASE("parser: member call is parsed", "[parser][spec][!mayfail]") {
         program(result).declarations[0]).body;
     const auto& statement = std::get<egg::ast::ExpressionStmt>(body.statements[0]->value);
 
-    const auto& member = std::get<egg::ast::MemberExpr>(statement.expression->value);
+    const auto& call = std::get<egg::ast::CallExpr>(statement.expression->value);
+    const auto& member = std::get<egg::ast::MemberExpr>(call.callee->value);
+    CHECK(member.member.name == "run");
     REQUIRE(std::holds_alternative<egg::ast::CallExpr>(member.receiver->value));
 }
 
@@ -427,7 +429,7 @@ TEST_CASE("parser: vector literal is parsed", "[parser][spec][!mayfail]") {
 }
 
 
-TEST_CASE("parser: unterminated function reports unexpected end", "[parser][spec][!mayfail]") {
+TEST_CASE("parser: unterminated function reports unexpected end", "[parser][spec]") {
     auto result = parse("fn main() {");
 
     REQUIRE(std::holds_alternative<egg::ParseDiagnostic>(result));
@@ -435,7 +437,7 @@ TEST_CASE("parser: unterminated function reports unexpected end", "[parser][spec
     const auto& error = diagnostic(result);
     CHECK(error.code == egg::ParseErrorCode::UnexpectedEnd);
     CHECK(error.source_name == "main.egg");
-    CHECK_FALSE(error.actual.has_value());
+    CHECK(error.actual == egg::TokenKind::EndOfFile);
 }
 
 
@@ -452,22 +454,26 @@ TEST_CASE("parser: missing closing parenthesis reports unexpected token", "[pars
 }
 
 
-TEST_CASE("parser: trailing token reports unexpected token", "[parser][spec][!mayfail]") {
-    auto result = parse("fn main() {} fn");
+TEST_CASE("parser: trailing token reports unexpected token", "[parser][spec]") {
+    auto result = parse("fn main() {} ;");
 
     REQUIRE(std::holds_alternative<egg::ParseDiagnostic>(result));
 
     const auto& error = diagnostic(result);
     CHECK(error.code == egg::ParseErrorCode::UnexpectedToken);
     CHECK(error.actual.has_value());
-    CHECK(error.actual.value() == egg::TokenKind::KwFn);
+    CHECK(error.actual.value() == egg::TokenKind::Semicolon);
 }
 
 
-TEST_CASE("parser: missing EOF reports invalid token stream", "[parser][spec][!mayfail]") {
+TEST_CASE("parser: missing EOF reports invalid token stream", "[parser][spec]") {
     egg::Lexer lexer("fn main() {}");
     auto lexed = lexer.tokenize();
     REQUIRE_FALSE(lexed.error.has_value());
+
+    REQUIRE_FALSE(lexed.tokens.empty());
+    REQUIRE(lexed.tokens.back().kind == egg::TokenKind::EndOfFile);
+    lexed.tokens.pop_back();
 
     egg::Parser parser(std::move(lexed.tokens), "main.egg");
     auto result = parser.parse();

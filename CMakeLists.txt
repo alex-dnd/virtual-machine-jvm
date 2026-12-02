@@ -181,3 +181,27 @@ if(BUILD_TESTING)
   endif()
   catch_discover_tests(parser_tests)
 endif()
+
+# Статическая семантика использует AST из публичных заголовков.
+add_library(egg_semantic
+  src/semantic/declarations.cpp
+  src/semantic/scopes.cpp
+  src/semantic/expressions.cpp
+  src/semantic/statements.cpp
+)
+target_include_directories(egg_semantic PUBLIC include)
+if(MSVC)
+  target_compile_options(egg_semantic PRIVATE /W4 /utf-8)
+  if(EGG_WERROR)
+    target_compile_options(egg_semantic PRIVATE /WX)
+  endif()
+else()
+  target_compile_options(egg_semantic PRIVATE -Wall -Wextra -Wpedantic)
+  if(EGG_WERROR)
+    target_compile_options(egg_semantic PRIVATE -Werror)
+  endif()
+  if(EGG_SANITIZE)
+    target_compile_options(egg_semantic PRIVATE ${EGG_SANITIZER_FLAGS})
+    target_link_options(egg_semantic PUBLIC ${EGG_SANITIZER_FLAGS})
+  endif()
+endif()
