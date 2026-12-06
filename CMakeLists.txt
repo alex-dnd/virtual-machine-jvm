@@ -205,3 +205,20 @@ else()
     target_link_options(egg_semantic PUBLIC ${EGG_SANITIZER_FLAGS})
   endif()
 endif()
+
+# S3 — типизация выражений и разрешение вызовов.
+# Тесты помечены [!mayfail], пока S1/S2/S4 остаются заглушками в базовом каркасе.
+if(BUILD_TESTING)
+  add_executable(semantic_tests
+    tests/test_semantic_expressions.cpp
+  )
+  target_link_libraries(semantic_tests PRIVATE
+    egg_parser
+    egg_semantic
+    Catch2::Catch2WithMain
+  )
+  if(MSVC)
+    target_compile_options(semantic_tests PRIVATE /utf-8)
+  endif()
+  catch_discover_tests(semantic_tests)
+endif()
