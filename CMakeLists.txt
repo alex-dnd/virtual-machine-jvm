@@ -242,8 +242,10 @@ target_link_libraries(egg_bytecode PRIVATE egg_parser egg_semantic)
 
 add_library(egg_vm
   src/vm/arithmetic.cpp
+  src/vm/heap.cpp
   src/vm/io.cpp
   src/vm/machine.cpp
+  src/vm/value.cpp
 )
 target_link_libraries(egg_vm PUBLIC egg_bytecode)
 
@@ -273,17 +275,15 @@ if(BUILD_TESTING)
   target_link_libraries(bytecode_tests PRIVATE egg_bytecode Catch2::Catch2WithMain)
   catch_discover_tests(bytecode_tests)
 
-  add_executable(vm_tests tests/test_vm.cpp tests/test_vm_vectors.cpp tests/test_vm_objects.cpp)
+  add_executable(vm_tests
+    tests/test_vm.cpp
+    tests/test_vm_vectors.cpp
+    tests/test_vm_objects.cpp
+    tests/test_heap.cpp
+  )
+  target_include_directories(vm_tests PRIVATE src/vm)
   target_link_libraries(vm_tests PRIVATE egg_vm Catch2::Catch2WithMain)
   catch_discover_tests(vm_tests)
-
-  # Демонстрационный тест кучи (7.2) подключается, когда появляется src/vm/heap.h.
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/vm/heap.h")
-    add_executable(heap_tests tests/test_heap.cpp)
-    target_include_directories(heap_tests PRIVATE src/vm)
-    target_link_libraries(heap_tests PRIVATE egg_vm Catch2::Catch2WithMain)
-    catch_discover_tests(heap_tests)
-  endif()
 
   # Сквозные тесты CLI: egg compile -> egg run. DISABLED снимается, когда ВМ
   # начинает исполнять нужные инструкции (см. docs/vm-test-plan.md).

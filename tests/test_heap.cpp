@@ -137,3 +137,29 @@ TEST_CASE("H-07 a deep chain is freed without recursion", "[heap]") {
     }
     CHECK_THROWS_AS(heap.read(innermost), HeapError);
 }
+
+TEST_CASE("Value assignment replaces ownership and moves transfer it", "[heap]") {
+    Heap heap;
+    Value source = Value::compound(vector_of_int, heap, ints({1}));
+    const auto shared = source.buffer_id();
+    Value destination = Value::compound(vector_of_int, heap, ints({2}));
+    const auto replaced = destination.buffer_id();
+
+    destination = source;
+    CHECK_THROWS_AS(heap.read(replaced), HeapError);
+    CHECK(heap.owners(shared) == 2);
+
+    Value moved(std::move(source));
+    CHECK(heap.owners(shared) == 2);
+    destination = std::move(moved);
+    CHECK(heap.owners(shared) == 1);
+    CHECK(destination.members().at(0).as_int() == 1);
+
+    source = Value(egg::CharacterValue{65});
+    CHECK(source.type() == 3);
+    CHECK(source.as_char().ascii == 65);
+    CHECK_THROWS_AS(source.members_mut(), std::bad_variant_access);
+
+    destination = Value(false);
+    CHECK_THROWS_AS(heap.read(shared), HeapError);
+}
