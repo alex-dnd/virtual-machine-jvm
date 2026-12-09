@@ -273,7 +273,45 @@ if(BUILD_TESTING)
   target_link_libraries(bytecode_tests PRIVATE egg_bytecode Catch2::Catch2WithMain)
   catch_discover_tests(bytecode_tests)
 
-  add_executable(vm_tests tests/test_vm.cpp)
+  add_executable(vm_tests tests/test_vm.cpp tests/test_vm_vectors.cpp tests/test_vm_objects.cpp)
   target_link_libraries(vm_tests PRIVATE egg_vm Catch2::Catch2WithMain)
   catch_discover_tests(vm_tests)
+
+  # Демонстрационный тест кучи (7.2) подключается, когда появляется src/vm/heap.h.
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/vm/heap.h")
+    add_executable(heap_tests tests/test_heap.cpp)
+    target_include_directories(heap_tests PRIVATE src/vm)
+    target_link_libraries(heap_tests PRIVATE egg_vm Catch2::Catch2WithMain)
+    catch_discover_tests(heap_tests)
+  endif()
+
+  # Сквозные тесты CLI: egg compile -> egg run. DISABLED снимается, когда ВМ
+  # начинает исполнять нужные инструкции (см. docs/vm-test-plan.md).
+  # Необязательный четвёртый аргумент — файл, подаваемый на stdin.
+  function(egg_cli_test name source expected)
+    set(input)
+    if(ARGC GREATER 3)
+      set(input -DINPUT_FILE=${ARGV3})
+    endif()
+    add_test(NAME ${name}
+             COMMAND ${CMAKE_COMMAND} -DEGG=$<TARGET_FILE:egg> -DSOURCE=${source}
+                     -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/${name}.boiled
+                     "-DEXPECTED=${expected}" ${input}
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/egg_run.cmake)
+  endfunction()
+
+  egg_cli_test(cli_vm_basics ${CMAKE_CURRENT_SOURCE_DIR}/examples/vm_basics.egg "15\n120\n"
+               ${CMAKE_CURRENT_SOURCE_DIR}/tests/programs/vm_basics.input)
+
+  egg_cli_test(cli_factorial_sum_recompile ${CMAKE_CURRENT_SOURCE_DIR}/examples/factorial_sum.egg
+               "153\n")
+  add_test(NAME cli_factorial_sum_boiled
+           COMMAND ${CMAKE_COMMAND} -DEGG=$<TARGET_FILE:egg>
+                   -DBOILED=${CMAKE_CURRENT_SOURCE_DIR}/examples/factorial_sum.boiled
+                   "-DEXPECTED=153\n" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/egg_run.cmake)
+  set_tests_properties(cli_factorial_sum_recompile cli_factorial_sum_boiled
+                       PROPERTIES DISABLED TRUE) # снять после итерации 8
+
+  egg_cli_test(cli_nested_copy ${CMAKE_CURRENT_SOURCE_DIR}/tests/programs/nested_copy.egg "2\n3\n")
+  set_tests_properties(cli_nested_copy PROPERTIES DISABLED TRUE) # снять после итерации 7
 endif()
