@@ -29,7 +29,7 @@ void Machine::arithmetic(Opcode opcode) {
     if (opcode == Opcode::INeg) {
         if (right == minimum)
             overflow();
-        push(-right);
+        push(Value(-right));
         return;
     }
 
@@ -38,17 +38,17 @@ void Machine::arithmetic(Opcode opcode) {
     case Opcode::IAdd:
         if ((right > 0 && left > maximum - right) || (right < 0 && left < minimum - right))
             overflow();
-        push(left + right);
+        push(Value(left + right));
         return;
     case Opcode::ISub:
         if ((right > 0 && left < minimum + right) || (right < 0 && left > maximum + right))
             overflow();
-        push(left - right);
+        push(Value(left - right));
         return;
     case Opcode::IMul:
         if (multiply_overflows(left, right))
             overflow();
-        push(left * right);
+        push(Value(left * right));
         return;
     case Opcode::IDiv:
     case Opcode::IRem:
@@ -56,7 +56,7 @@ void Machine::arithmetic(Opcode opcode) {
             throw Fault{ErrorKind::Runtime, "Division by zero"};
         if (left == minimum && right == -1)
             overflow();
-        push(opcode == Opcode::IDiv ? left / right : left % right);
+        push(Value(opcode == Opcode::IDiv ? left / right : left % right));
         return;
     default:
         invalid("Invalid arithmetic opcode");
@@ -71,7 +71,7 @@ void Machine::compare(Id comparison, Id type) {
         const bool left = pop_bool();
         if (operation != Comparison::Equal && operation != Comparison::NotEqual)
             invalid("Invalid bool comparison");
-        push(operation == Comparison::Equal ? left == right : left != right);
+        push(Value(operation == Comparison::Equal ? left == right : left != right));
         return;
     }
     if (type != 1)
@@ -80,22 +80,22 @@ void Machine::compare(Id comparison, Id type) {
     const auto left = pop_int();
     switch (operation) {
     case Comparison::Equal:
-        push(left == right);
+        push(Value(left == right));
         return;
     case Comparison::NotEqual:
-        push(left != right);
+        push(Value(left != right));
         return;
     case Comparison::Less:
-        push(left < right);
+        push(Value(left < right));
         return;
     case Comparison::LessEqual:
-        push(left <= right);
+        push(Value(left <= right));
         return;
     case Comparison::Greater:
-        push(left > right);
+        push(Value(left > right));
         return;
     case Comparison::GreaterEqual:
-        push(left >= right);
+        push(Value(left >= right));
         return;
     }
     invalid("Unknown comparison operator");

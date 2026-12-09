@@ -9,7 +9,7 @@
 | `tests/vm_helpers.h` | — | Общие помощники: исходник Egg → `compile` → `serialize` → `deserialize` → `vm::run`, поиск позиции инструкции в карте исходника |
 | `tests/test_vm_vectors.cpp` | `vm_tests`, тег `[iter7]` | Сценарии V7-01…V7-25 |
 | `tests/test_vm_objects.cpp` | `vm_tests`, тег `[iter8]` | Сценарии V8-01…V8-18 |
-| `tests/test_heap.cpp` | `heap_tests` | Сценарии H-01…H-07; цель собирается, когда появляется `src/vm/heap.h` |
+| `tests/test_heap.cpp` | `vm_tests` | Сценарии H-01…H-07 и дополнительные проверки кучи и владения |
 | `tests/cli/egg_run.cmake` | `cli_*` | Отдельные процессы `egg compile` и `egg run`, сравнение stdout |
 
 Ожидаемые выводы взяты из спецификации и заданий до готовности кода. Пока инструкции не влиты, сценарии итераций 7 и 8 помечены `[!mayfail]`, а CLI-тесты — `DISABLED`. Сейчас они падают с `ErrorKind::Unsupported` и не роняют `ctest`.

@@ -35,15 +35,17 @@ void Machine::builtin(bytecode::Builtin builtin) {
     using bytecode::Builtin;
     switch (builtin) {
     case Builtin::ReadInt:
-        push(read_int());
+        push(Value(read_int()));
         return;
     case Builtin::Print:
     case Builtin::Println: {
         const auto value = pop_value();
-        if (const auto *integer = std::get_if<std::int64_t>(&value))
-            output_ << std::to_string(*integer);
+        if (value.type() == 1)
+            output_ << std::to_string(value.as_int());
+        else if (value.type() == 2)
+            output_ << (value.as_bool() ? "true" : "false");
         else
-            output_ << (std::get<bool>(value) ? "true" : "false");
+            unsupported();
         if (builtin == Builtin::Println)
             output_.put('\n');
         if (!output_)

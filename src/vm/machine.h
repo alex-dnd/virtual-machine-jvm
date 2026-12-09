@@ -2,14 +2,12 @@
 #define EGG_INTERNAL_MACHINE_H
 
 #include "egg/vm.h"
+#include "heap.h"
 
 namespace egg::vm::detail {
 
-using bytecode::Id;
 using bytecode::Instruction;
 using bytecode::Opcode;
-
-using Value = std::variant<std::int64_t, bool>;
 
 struct Place {
     std::size_t frame;
@@ -68,11 +66,11 @@ private:
 
     [[noreturn]] static void invalid(const char *message);
     [[noreturn]] static void unsupported();
-    static Id value_type(const Value &value);
 
     const bytecode::Module &module_;
     std::istream &input_;
     std::ostream &output_;
+    Heap heap_;
     std::vector<Frame> frames_;
 };
 

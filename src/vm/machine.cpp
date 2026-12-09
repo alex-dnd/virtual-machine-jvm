@@ -11,10 +11,6 @@ void Machine::unsupported() {
     throw Fault{ErrorKind::Unsupported, "Instruction or value requires char, vector or class support"};
 }
 
-Id Machine::value_type(const Value &value) {
-    return std::holds_alternative<std::int64_t>(value) ? 1 : 2;
-}
-
 std::optional<Diagnostic> Machine::run() {
     push_frame(module_.entry, {});
     while (!frames_.empty()) {
@@ -35,6 +31,10 @@ std::optional<Diagnostic> Machine::run() {
             step(fn.code[pc]);
         } catch (Fault &fault) {
             return problem(fault.kind, std::move(fault.message), pc);
+        } catch (const HeapError &error) {
+            return problem(ErrorKind::InvalidBytecode, error.what(), pc);
+        } catch (const std::bad_variant_access &error) {
+            return problem(ErrorKind::InvalidBytecode, error.what(), pc);
         }
     }
     return std::nullopt;
@@ -65,15 +65,15 @@ Place Machine::pop_place() {
 
 std::int64_t Machine::pop_int() {
     const auto value = pop_value();
-    if (const auto *integer = std::get_if<std::int64_t>(&value))
-        return *integer;
+    if (value.type() == 1)
+        return value.as_int();
     invalid("Expected int on the operand stack");
 }
 
 bool Machine::pop_bool() {
     const auto value = pop_value();
-    if (const auto *boolean = std::get_if<bool>(&value))
-        return *boolean;
+    if (value.type() == 2)
+        return value.as_bool();
     invalid("Expected bool on the operand stack");
 }
 
@@ -95,7 +95,7 @@ Value &Machine::read(const Place &place) {
 void Machine::store(const Place &place, Value value) {
     auto &target = slot(place);
     const auto &fn = module_.functions[frames_[place.frame].function];
-    if (fn.slots[place.slot] != value_type(value))
+    if (fn.slots[place.slot] != value.type())
         invalid("Value type does not match the slot type");
     target = std::move(value);
 }
@@ -125,13 +125,15 @@ void Machine::call(Id id) {
     if (fn.parameter_count > frame().stack.size())
         invalid("Not enough call arguments");
 
-    std::vector<Value> arguments(fn.parameter_count);
+    std::vector<Value> arguments;
+    arguments.reserve(fn.parameter_count);
     for (Id count = fn.parameter_count; count > 0; --count) {
         auto value = pop_value();
-        if (value_type(value) != fn.slots[count - 1])
+        if (value.type() != fn.slots[count - 1])
             invalid("Call argument type does not match the parameter type");
-        arguments[count - 1] = std::move(value);
+        arguments.push_back(std::move(value));
     }
+    std::reverse(arguments.begin(), arguments.end());
     push_frame(id, std::move(arguments));
 }
 
@@ -147,7 +149,7 @@ void Machine::finish(bool with_value) {
     if (frames_.size() <= 1 || result == 0 || frame().stack.size() != 1)
         invalid("RETURN_VALUE requires one value and a caller");
     auto value = pop_value();
-    if (value_type(value) != result)
+    if (value.type() != result)
         invalid("Returned value does not match the function type");
     frames_.pop_back();
     push(std::move(value));
@@ -159,18 +161,22 @@ void Machine::step(const Instruction &op) {
     case Opcode::Const: {
         const auto &constant = module_.constants[arg];
         if (const auto *integer = std::get_if<std::int64_t>(&constant))
-            push(*integer);
+            push(Value(*integer));
         else if (const auto *boolean = std::get_if<bool>(&constant))
-            push(*boolean);
+            push(Value(*boolean));
+        else if (const auto *character = std::get_if<CharacterValue>(&constant))
+            push(Value(*character));
         else
             unsupported();
         return;
     }
     case Opcode::Default:
         if (arg == 1)
-            push(std::int64_t{0});
+            push(Value(std::int64_t{0}));
         else if (arg == 2)
-            push(false);
+            push(Value(false));
+        else if (arg == 3)
+            push(Value(CharacterValue{0}));
         else
             unsupported();
         return;
@@ -211,7 +217,7 @@ void Machine::step(const Instruction &op) {
         arithmetic(op.opcode);
         return;
     case Opcode::Not:
-        push(!pop_bool());
+        push(Value(!pop_bool()));
         return;
     case Opcode::Compare:
         compare(arg, op.second_operand);
