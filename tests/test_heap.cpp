@@ -1,11 +1,9 @@
-// Демонстрационный тест собственной кучи ВМ (задача 7.2, контракт — docs/vm-values-and-heap.md).
-// Цель heap_tests собирается, только когда в репозитории есть src/vm/heap.h.
-
 #include "heap.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <initializer_list>
 #include <utility>
 #include <vector>
 
@@ -57,6 +55,7 @@ TEST_CASE("H-02 access through a stale identifier is rejected", "[heap]") {
     REQUIRE(fresh.index == old.index);
     CHECK_THROWS_AS(heap.read(old), HeapError);
     CHECK_THROWS_AS(heap.retain(old), HeapError);
+    CHECK_THROWS_AS(heap.write_unique(old), HeapError);
     CHECK(heap.read(fresh).at(0).as_int() == 7);
     heap.release(fresh);
 }
@@ -73,6 +72,38 @@ TEST_CASE("H-03 a suitable freed buffer keeps its capacity", "[heap]") {
     CHECK(heap.read(small).size() == 2);
     CHECK(heap.read(small).capacity() == capacity);
     heap.release(small);
+}
+
+TEST_CASE("Freed records are reused in reverse release order", "[heap]") {
+    Heap heap;
+    const auto first = heap.allocate(ints({1}));
+    const auto second = heap.allocate(ints({2}));
+
+    const auto old_capacity = heap.read(second).capacity();
+    heap.release(first);
+    heap.release(second);
+
+    std::vector<Value> larger(old_capacity + 1, Value(std::int64_t{3}));
+    const auto expected_size = larger.size();
+    const auto replacement = heap.allocate(std::move(larger));
+    const auto empty = heap.allocate({});
+    CHECK(replacement.index == second.index);
+    CHECK(heap.read(replacement).size() == expected_size);
+    CHECK(heap.read(replacement).back().as_int() == 3);
+    CHECK(empty.index == first.index);
+    CHECK(heap.read(empty).empty());
+    heap.release(empty);
+    heap.release(replacement);
+}
+
+TEST_CASE("Access rejects heap indices outside the pool", "[heap]") {
+    Heap heap;
+    const BufferId invalid{0, 1};
+
+    CHECK_THROWS_AS(heap.read(invalid), HeapError);
+    CHECK_THROWS_AS(heap.write_unique(invalid), HeapError);
+    CHECK_THROWS_AS(heap.owners(invalid), HeapError);
+    CHECK_THROWS_AS(heap.retain(invalid), HeapError);
 }
 
 TEST_CASE("H-04 owners are counted and write_unique needs a single owner", "[heap]") {
@@ -113,10 +144,10 @@ TEST_CASE("H-06 destroying the last owner frees nested blocks", "[heap]") {
         inner_id = inner.buffer_id();
         std::vector<Value> members;
         members.push_back(inner);
-        members.push_back(inner);
+        members.push_back(std::move(inner));
         Value outer = Value::compound(vector_of_vector, heap, std::move(members));
         outer_id = outer.buffer_id();
-        CHECK(heap.owners(inner_id) == 3);
+        CHECK(heap.owners(inner_id) == 2);
     }
     CHECK_THROWS_AS(heap.read(outer_id), HeapError);
     CHECK_THROWS_AS(heap.read(inner_id), HeapError);
@@ -162,4 +193,14 @@ TEST_CASE("Value assignment replaces ownership and moves transfer it", "[heap]")
 
     destination = Value(false);
     CHECK_THROWS_AS(heap.read(shared), HeapError);
+}
+
+TEST_CASE("Heap teardown destroys nested values held by live records", "[heap]") {
+    Heap heap;
+    std::vector<Value> members;
+    members.push_back(Value::compound(vector_of_int, heap, ints({1})));
+    const auto inner = members.front().buffer_id();
+    const auto outer = heap.allocate(std::move(members));
+    CHECK(heap.owners(inner) == 1);
+    CHECK(heap.read(outer).front().members().front().as_int() == 1);
 }
