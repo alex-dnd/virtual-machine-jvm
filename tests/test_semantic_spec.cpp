@@ -207,36 +207,283 @@ TEST_CASE("Семантика: условие while должно быть bool",
     require_at(require_error(a, SemanticError::InvalidType), 2, 12);
 }
 
-TEST_CASE("Семантика: class не поддерживается", "[semantic][spec]") {
-    require_error(analyze_source("class C {}\nfn main() {}\n"), SemanticError::UnsupportedFeature);
+TEST_CASE("Семантика: классы, конструктор, поля и методы", "[semantic][spec]") {
+    const auto a = analyze_source(R"egg(class Counter {
+    int value;
+    constructor(int initial) { this.value = initial; }
+    fn add(int amount) { this.value = this.value + amount; }
+    fn get() -> int { return this.value; }
+}
+fn main() {
+    Counter counter = Counter(1);
+    counter.add(2);
+    println(counter.get());
+}
+)egg");
+    CHECK(a.ok());
 }
 
-TEST_CASE("Семантика: this не поддерживается", "[semantic][spec]") {
-    require_error(analyze_source("fn main() {\n    println(this);\n}\n"),
-                  SemanticError::UnsupportedFeature);
+TEST_CASE("Семантика: обращение к неизвестному полю отклоняется", "[semantic][spec]") {
+    const auto a = analyze_source(R"egg(class Counter {
+    int value;
+    constructor() {}
+    fn get() -> int { return this.missing; }
+}
+fn main() { Counter c = Counter(); }
+)egg");
+    require_error(a, SemanticError::UnknownName);
 }
 
-TEST_CASE("Семантика: char не поддерживается", "[semantic][spec]") {
-    require_error(analyze_source("fn main() {\n    char c = 'a';\n}\n"),
-                  SemanticError::UnsupportedFeature);
+TEST_CASE("Семантика: вложение класса по значению требует ацикличных полей", "[semantic][spec]") {
+    const auto a = analyze_source("class A { B b; } class B { A a; } fn main() {}");
+    require_error(a, SemanticError::InvalidType);
 }
 
-TEST_CASE("Семантика: строковые литералы не поддерживаются", "[semantic][spec]") {
-    require_error(analyze_source("fn main() {\n    println(\"text\");\n}\n"),
-                  SemanticError::UnsupportedFeature);
+TEST_CASE("Семантика: вектор разрывает цикл полей класса", "[semantic][spec]") {
+    const auto a = analyze_source(R"egg(class Node {
+    vector<Node> children;
+}
+fn main() {
+    Node node = Node();
+    node.children.push(Node());
+}
+)egg");
+    CHECK(a.ok());
 }
 
-TEST_CASE("Семантика: векторы не поддерживаются", "[semantic][spec]") {
-    require_error(analyze_source("fn main() {\n    vector<int> v = vector<int>[];\n}\n"),
-                  SemanticError::UnsupportedFeature);
+TEST_CASE("Семантика: конструктор без параметров нужен для значения по умолчанию",
+          "[semantic][spec]") {
+    const auto a = analyze_source(R"egg(class Required {
+    constructor(int value) {}
+}
+fn main() { Required item; }
+)egg");
+    require_error(a, SemanticError::InvalidType);
 }
 
-TEST_CASE("Семантика: read_line не поддерживается", "[semantic][spec]") {
-    require_error(analyze_source("fn main() {\n    read_line();\n}\n"),
-                  SemanticError::UnsupportedFeature);
+TEST_CASE("Семантика: индексация, векторные методы и независимые типы", "[semantic][spec]") {
+    const auto a = analyze_source(R"egg(fn main() {
+    vector<vector<int>> rows = vector<vector<int>>[vector<int>[1]];
+    rows[0].push(2);
+    int value = rows[0][1];
+    rows.remove(0);
+    rows.clear();
+}
+)egg");
+    CHECK(a.ok());
 }
 
-TEST_CASE("Семантика: exit не поддерживается", "[semantic][spec]") {
-    require_error(analyze_source("fn main() {\n    exit(\"bye\");\n}\n"),
-                  SemanticError::UnsupportedFeature);
+TEST_CASE("Семантика: индекс должен иметь тип int", "[semantic][spec]") {
+    const auto a = analyze_source(
+        "fn main() { vector<int> values = vector<int>[1]; int x = values[true]; }");
+    require_error(a, SemanticError::InvalidType);
+}
+
+TEST_CASE("Семантика: размер вектора доступен только для чтения", "[semantic][spec]") {
+    const auto a = analyze_source(
+        "fn main() { vector<int> values = vector<int>[]; values.size = 1; }");
+    require_error(a, SemanticError::InvalidTarget);
+}
+
+TEST_CASE("Семантика: char, текст и read_line имеют типы Egg", "[semantic][spec]") {
+    const auto a = analyze_source(R"egg(fn main() {
+    char letter = 'a';
+    vector<char> text = "hello";
+    vector<char> line = read_line();
+    println(text);
+}
+)egg");
+    CHECK(a.ok());
+}
+
+TEST_CASE("Семантика: сравнение char разрешено, арифметика char запрещена",
+          "[semantic][spec]") {
+    CHECK(analyze_source("fn main() { bool b = 'a' < 'z'; }").ok());
+    require_error(analyze_source("fn main() { char c = 'a' + 'b'; }"),
+                  SemanticError::InvalidType);
+}
+
+TEST_CASE("Семантика: exit требует текстовый литерал", "[semantic][spec]") {
+    CHECK(analyze_source("fn main() { exit(\"stop\"); }").ok());
+    require_error(analyze_source(R"egg(fn main() {
+    vector<char> text = "stop";
+    exit(text);
+}
+)egg"), SemanticError::InvalidCall);
+}
+
+TEST_CASE("Семантика: exit завершает функцию с результатом", "[semantic][spec]") {
+    CHECK(analyze_source(R"egg(fn fail() -> int {
+    exit("failure");
+}
+fn main() {}
+)egg").ok());
+}
+
+TEST_CASE("Семантика: имя read_line и встроенные операции зарезервированы",
+          "[semantic][spec]") {
+    require_error(analyze_source("fn main() {} fn read_line() {}"),
+                  SemanticError::DuplicateName);
+}
+
+TEST_CASE("Семантика: вложенный путь через вектор и поля размечается как place",
+          "[semantic][spec]") {
+    auto a = analyze_source(R"egg(class Node {
+    int value;
+    vector<Node> children;
+}
+fn main() {
+    Node root = Node();
+    root.children.push(Node());
+    root.children[0].value = 7;
+    println(root.children[0].value);
+}
+)egg");
+    REQUIRE(a.ok());
+
+    const auto &main_fn = std::get<egg::ast::FunctionDecl>(
+        a.program().declarations.back());
+    const auto &assignment = std::get<egg::ast::AssignmentStmt>(
+        main_fn.body.statements[2]->value);
+    const auto &target = *assignment.target;
+    REQUIRE(a.info().places.count(&target) == 1);
+
+    const auto &field = std::get<egg::ast::MemberExpr>(target.value);
+    REQUIRE(a.info().field_bindings.count(&field) == 1);
+    CHECK(a.info().field_bindings.at(&field)->name.name == "value");
+    CHECK(a.info().expression_types.at(&target) == egg::SemanticType::Int);
+}
+
+TEST_CASE("Семантика: примеры Node и арены из спецификации принимаются",
+          "[semantic][spec]") {
+    auto a = analyze_source(R"egg(class Node {
+    int value;
+    int next;
+    constructor() { this.next = -1; }
+}
+class NodeArena {
+    vector<Node> slots;
+    vector<int> next_free;
+    int free_head;
+
+    constructor() { this.free_head = -1; }
+
+    fn alloc(Node value) -> int {
+        if (this.free_head != -1) {
+            int i = this.free_head;
+            this.free_head = this.next_free[i];
+            this.next_free[i] = -2;
+            this.slots[i] = value;
+            return i;
+        }
+        int i = this.slots.size;
+        this.slots.push(value);
+        this.next_free.push(-2);
+        return i;
+    }
+
+    fn get(int i) -> Node { return this.slots[i]; }
+    fn set(int i, Node value) { this.slots[i] = value; }
+}
+fn main() {
+    NodeArena arena = NodeArena();
+    int i = arena.alloc(Node());
+    arena.set(i, Node());
+    println(arena.get(i).value);
+}
+)egg");
+    CHECK(a.ok());
+}
+
+TEST_CASE("Семантика: одинаковые имена полей разрешаются по классу получателя",
+          "[semantic][spec]") {
+    auto a = analyze_source(R"egg(class Left {
+    int value;
+}
+class Right {
+    bool value;
+}
+fn main() {
+    Left left = Left();
+    Right right = Right();
+    left.value = 1;
+    right.value = true;
+}
+)egg");
+    CHECK(a.ok());
+}
+
+TEST_CASE("Семантика: разные классы несовместимы даже при одинаковой структуре",
+          "[semantic][spec]") {
+    auto a = analyze_source(R"egg(class Left { int value; }
+class Right { int value; }
+fn take(Left value) {}
+fn main() { take(Right()); }
+)egg");
+    require_error(a, SemanticError::InvalidCall);
+}
+
+TEST_CASE("Семантика: тип поля требует конструктора без аргументов", "[semantic][spec]") {
+    const auto a = analyze_source(R"egg(class Holder { Item field; }
+class Item { constructor(int value) {} }
+fn main() {}
+)egg");
+    require_at(require_error(a, SemanticError::InvalidType), 1, 16);
+}
+
+TEST_CASE("Семантика: методы и поля делят пространство имён класса", "[semantic][spec]") {
+    const auto a = analyze_source("class Item { int value; fn value() {} } fn main() {}");
+    require_error(a, SemanticError::DuplicateName);
+}
+
+TEST_CASE("Семантика: поля временных значений и сам this нельзя перезаписать",
+          "[semantic][spec]") {
+    SECTION("поле результата конструктора") {
+        const auto a = analyze_source("class Item { int field; } fn main() { Item().field = 1; }");
+        require_error(a, SemanticError::InvalidTarget);
+    }
+    SECTION("поле элемента временного вектора") {
+        const auto a = analyze_source(R"egg(class Item { int field; }
+fn main() { vector<Item>[Item()][0].field = 1; }
+)egg");
+        require_error(a, SemanticError::InvalidTarget);
+    }
+    SECTION("весь получатель метода") {
+        const auto a = analyze_source(R"egg(class Item { fn replace() { (this) = Item(); } }
+fn main() {}
+)egg");
+        require_error(a, SemanticError::InvalidTarget);
+    }
+}
+
+TEST_CASE("Семантика: равенство разрешено для значений одного составного типа",
+          "[semantic][spec]") {
+    CHECK(analyze_source(R"egg(class Item { int field; }
+fn main() {
+    bool same_item = Item() == Item();
+    bool same_vector = vector<vector<Item>>[] == vector<vector<Item>>[];
+}
+)egg").ok());
+    require_error(analyze_source(R"egg(fn main() {
+    bool different = vector<vector<int>>[] == vector<vector<char>>[];
+}
+)egg"), SemanticError::InvalidType);
+}
+
+TEST_CASE("Семантика: цель метода и конструктора доступна генератору", "[semantic][spec]") {
+    const auto a = analyze_source(R"egg(class Item { fn clone() -> Item { return this; } }
+fn main() { Item().clone(); }
+)egg");
+    REQUIRE(a.ok());
+    const auto &cls = std::get<egg::ast::ClassDecl>(a.program().declarations.front());
+    const auto &method = std::get<egg::ast::FunctionDecl>(cls.members.front());
+    const auto &main = std::get<egg::ast::FunctionDecl>(a.program().declarations.back());
+    const auto &stmt = std::get<egg::ast::ExpressionStmt>(main.body.statements.front()->value);
+    const auto &call = std::get<egg::ast::CallExpr>(stmt.expression->value);
+    const auto &member = std::get<egg::ast::MemberExpr>(call.callee->value);
+    const auto &construct = std::get<egg::ast::CallExpr>(member.receiver->value);
+    CHECK(a.info().calls.at(&call) == egg::CallTarget{&method});
+    CHECK(a.info().calls.at(&construct) == egg::CallTarget{&cls});
+    CHECK(a.info().places.count(member.receiver.get()) == 0);
+    CHECK(a.info().expression_types.at(stmt.expression.get()).class_decl() == &cls);
 }

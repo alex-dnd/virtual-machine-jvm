@@ -1,0 +1,18 @@
+fn factorial(int n) -> int {
+    if (n <= 1) {
+        return 1;
+    }
+    return n * factorial(n - 1);
+}
+
+fn main() {
+    int n = read_int();
+    int sum;
+    int remaining = n;
+    while (remaining > 0) {
+        sum = sum + remaining;
+        remaining = remaining - 1;
+    }
+    println(sum);
+    println(factorial(n));
+}

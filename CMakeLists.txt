@@ -184,6 +184,7 @@ endif()
 
 # Статическая семантика использует AST из публичных заголовков.
 add_library(egg_semantic
+  src/semantic/calls.cpp
   src/semantic/declarations.cpp
   src/semantic/scopes.cpp
   src/semantic/expressions.cpp
@@ -226,4 +227,53 @@ if(BUILD_TESTING)
     target_compile_options(semantic_tests PRIVATE /utf-8)
   endif()
   catch_discover_tests(semantic_tests)
+endif()
+
+add_library(egg_bytecode
+  src/bytecode/compiler.cpp
+  src/bytecode/expressions.cpp
+  src/bytecode/reader.cpp
+  src/bytecode/statements.cpp
+  src/bytecode/validation.cpp
+  src/bytecode/writer.cpp
+)
+target_include_directories(egg_bytecode PUBLIC include)
+target_link_libraries(egg_bytecode PRIVATE egg_parser egg_semantic)
+
+add_library(egg_vm
+  src/vm/arithmetic.cpp
+  src/vm/io.cpp
+  src/vm/machine.cpp
+)
+target_link_libraries(egg_vm PUBLIC egg_bytecode)
+
+add_executable(egg src/main.cpp)
+target_link_libraries(egg PRIVATE egg_bytecode egg_vm)
+
+foreach(target egg_bytecode egg_vm egg)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /W4 /utf-8)
+    if(EGG_WERROR)
+      target_compile_options(${target} PRIVATE /WX)
+    endif()
+  else()
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+    if(EGG_WERROR)
+      target_compile_options(${target} PRIVATE -Werror)
+    endif()
+    if(EGG_SANITIZE)
+      target_compile_options(${target} PRIVATE ${EGG_SANITIZER_FLAGS})
+      target_link_options(${target} PRIVATE ${EGG_SANITIZER_FLAGS})
+    endif()
+  endif()
+endforeach()
+
+if(BUILD_TESTING)
+  add_executable(bytecode_tests tests/test_bytecode.cpp tests/test_bytecode_reader.cpp)
+  target_link_libraries(bytecode_tests PRIVATE egg_bytecode Catch2::Catch2WithMain)
+  catch_discover_tests(bytecode_tests)
+
+  add_executable(vm_tests tests/test_vm.cpp)
+  target_link_libraries(vm_tests PRIVATE egg_vm Catch2::Catch2WithMain)
+  catch_discover_tests(vm_tests)
 endif()

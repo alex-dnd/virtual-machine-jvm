@@ -27,7 +27,7 @@
 ```mermaid
 flowchart TD
     A["Программа на нашем языке<br/>example.mini"] --> B["Наш компилятор<br/>разбор текста и генерация инструкций"]
-    B --> C["Файл программы ВМ<br/>example.vmb"]
+    B --> C["Файл программы ВМ<br/>example.boiled"]
     D["Программа на ассемблере ВМ<br/>example.asm"] --> E["Наш ассемблер"]
     E --> C
 
@@ -83,11 +83,11 @@ fn main() {
 Предполагаемые команды нашего продукта:
 
 ```bash
-mini compile example.mini -o example.vmb
-mini run example.vmb
+mini compile example.mini -o example.boiled
+mini run example.boiled
 
-mini disasm example.vmb
-mini run example.vmb --trace
+mini disasm example.boiled
+mini run example.boiled --trace
 ```
 
 Саму ВМ при изменении `example.mini` пересобирать не нужно: она каждый раз загружает новый файл программы. Это прямое требование задания.

@@ -61,10 +61,9 @@ TEST_CASE("S1: main с результатом int — InvalidEntryPoint", "[sema
     require_error(a, SemanticError::InvalidEntryPoint, 1, 4);
 }
 
-TEST_CASE("S1: class C {} — UnsupportedFeature до проверки тел",
-          "[semantic][declarations]") {
+TEST_CASE("S1: классы участвуют в таблице типов", "[semantic][declarations]") {
     auto a = test::analyze("fn main() {}\nclass C {}\n");
-    require_error(a, SemanticError::UnsupportedFeature, 2, 1);
+    CHECK(a.ok());
 }
 
 TEST_CASE("S1: зарезервированные имена встроенных операций",
@@ -76,20 +75,20 @@ TEST_CASE("S1: зарезервированные имена встроенны�
     }
 }
 
-TEST_CASE("S1: неподдержанные типы в сигнатуре — UnsupportedFeature",
+TEST_CASE("S1: примитивные, векторные и классовые типы допустимы в сигнатурах",
           "[semantic][declarations]") {
-    SECTION("char в параметре") {
-        auto a = test::analyze("fn main() {}\nfn f(char c) {}\n");
-        require_error(a, SemanticError::UnsupportedFeature, 2, 6);
-    }
-    SECTION("vector в результате") {
-        auto a = test::analyze("fn main() {}\nfn f() -> vector<int> { return vector<int>[]; }\n");
-        require_error(a, SemanticError::UnsupportedFeature, 2, 11);
-    }
-    SECTION("имя класса в параметре") {
-        auto a = test::analyze("fn main() {}\nfn f(Point p) {}\n");
-        require_error(a, SemanticError::UnsupportedFeature, 2, 6);
-    }
+    auto a = test::analyze(R"egg(class Point { int x; }
+fn char_value(char c) -> char { return c; }
+fn vector_value() -> vector<int> { return vector<int>[]; }
+fn point_value(Point p) -> Point { return p; }
+fn main() {}
+)egg");
+    CHECK(a.ok());
+}
+
+TEST_CASE("S1: неизвестный тип отклоняется", "[semantic][declarations]") {
+    auto a = test::analyze("fn main() {}\nfn f(Missing value) {}\n");
+    require_error(a, SemanticError::InvalidType, 2, 6);
 }
 
 // Сквозные проверки: требуют реализации S2–S4, до интеграции падают на их TODO.

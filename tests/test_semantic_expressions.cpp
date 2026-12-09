@@ -194,17 +194,20 @@ TEST_CASE("Both operands of logical operators are checked",
     check_single_line_range(error.range, source, "missing");
 }
 
-TEST_CASE("Unsupported expression forms are reported explicitly",
+TEST_CASE("Char and text expressions receive their language types",
           "[semantic][expressions]") {
-    const std::string source = "fn main() { int value = 'x'; }";
-    auto program = parse_program(source, "unsupported-char.egg");
+    const std::string source =
+        "fn main() { char letter = 'x'; vector<char> text = \"hi\"; }";
+    auto program = parse_program(source);
+    const auto &main = function(program, 0);
+    const auto &letter = std::get<ast::VariableDecl>(main.body.statements[0]->value);
+    const auto &text = std::get<ast::VariableDecl>(main.body.statements[1]->value);
 
     const auto result = egg::analyze(program);
-    const auto &error = diagnostic(result);
-
-    CHECK(error.code == egg::SemanticError::UnsupportedFeature);
-    CHECK(error.source_name == "unsupported-char.egg");
-    check_single_line_range(error.range, source, "'x'");
+    const auto &info = semantic_info(result);
+    CHECK(info.expression_types.at(letter.initializer.get()) == egg::SemanticType::Char);
+    CHECK(info.expression_types.at(text.initializer.get()) == egg::SemanticType::vector_of(
+        egg::SemanticType::Char));
 }
 
 TEST_CASE("Builtins resolve to their targets and return the specified types",

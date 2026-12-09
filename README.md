@@ -3,7 +3,9 @@ Virtual Machine (JVM) — студенческий проект НИЯУ МИФ�
 
 - Спецификация языка: [docs/egg-spec-v0.1.md](docs/egg-spec-v0.1.md)
 - Проект спецификации байткода: [docs/bytecode-v0.1.md](docs/bytecode-v0.1.md)
+- Формат файла `.boiled` v1 ([описание](docs/boiled-format-v1.md))
 - Публичный интерфейс лексера: [include/egg/lexer.h](include/egg/lexer.h)
+- Публичный интерфейс семантического анализатора: [include/egg/semantic.h](include/egg/semantic.h)
 - Как работать с git и PR (шпаргалка): [CONTRIBUTING.md](CONTRIBUTING.md)
 - Доска задач: [GitHub Project](https://github.com/users/alex-dnd/projects/1)
 
@@ -56,3 +58,25 @@ ctest --test-dir build --output-on-failure
 ```sh
 clang-format -i src/lexer/*.cpp src/lexer/scanner.h
 ```
+
+## Генерация файла байткода
+
+После сборки команда `egg compile` проверяет исходник и записывает файл .boiled v1.
+
+```sh
+./build/egg compile example.egg
+./build/egg compile example.egg -o output.boiled
+```
+
+В первом случае результат сохраняется как `example.boiled` рядом с исходником. При лексической, синтаксической или семантической ошибке команда выводит диагностику с позицией исходника и возвращает ненулевой статус.
+
+## Запуск байткода
+
+```sh
+./build/egg compile examples/vm_basics.egg -o build/vm_basics.boiled
+printf '5\n' | ./build/egg run build/vm_basics.boiled
+```
+
+Пример выводит `15` (сумма чисел от 1 до 5) и `120` (факториал 5).
+
+ВМ загружает файл .boiled v1 и исполняет программы с `int`, `bool`, локальными переменными, циклами, вводом-выводом и рекурсивными функциями. Ошибки исполнения включают позицию из карты исходника. Поддержка `char`, векторов и классов на этапе исполнения описана в [заданиях итераций 7 и 8](docs/vm-iterations-7-8.md).

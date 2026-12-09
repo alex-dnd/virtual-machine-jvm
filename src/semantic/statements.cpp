@@ -1,18 +1,16 @@
 #include "analyzer.h"
 
-#include <memory>
 #include <type_traits>
-#include <variant>
+#include <utility>
 
 namespace egg::detail {
 
 std::optional<Flow> Analyzer::block(const ast::Block &body) {
     scopes_.emplace_back();
     Flow result = Flow::FallsThrough;
-    for (const auto &stmt : body.statements) {
-        // После первого Stops проверка продолжается: недостижимый код
-        // тоже проходит статическую проверку, итог блока остаётся Stops.
-        const auto flow = statement(*stmt);
+
+    for (const auto &statement_node : body.statements) {
+        const auto flow = statement(*statement_node);
         if (!flow) {
             scopes_.pop_back();
             return std::nullopt;
@@ -20,6 +18,7 @@ std::optional<Flow> Analyzer::block(const ast::Block &body) {
         if (*flow == Flow::Stops)
             result = Flow::Stops;
     }
+
     scopes_.pop_back();
     return result;
 }
@@ -32,79 +31,103 @@ std::optional<Flow> Analyzer::statement(const ast::Stmt &stmt) {
             if constexpr (std::is_same_v<Node, ast::Block>) {
                 return block(node);
             } else if constexpr (std::is_same_v<Node, ast::VariableDecl>) {
-                // Сначала тип и инициализатор, потом объявление:
-                // поэтому в `int x = x;` обращение к x даёт UnknownName.
                 const auto type = value_type(node.type);
                 if (!type)
                     return std::nullopt;
+
                 if (node.initializer) {
-                    const auto init = expression(*node.initializer);
-                    if (!init)
+                    const auto initializer_type = expression(*node.initializer);
+                    if (!initializer_type)
                         return std::nullopt;
-                    if (*init != *type) {
+                    if (*initializer_type != *type) {
                         fail(SemanticError::InvalidType, node.initializer->range,
                              "Initializer type does not match the variable type");
                         return std::nullopt;
                     }
+                } else if (!require_default(*type, node.name.range)) {
+                    return std::nullopt;
                 }
+
                 if (!declare_local(node.name, *type))
                     return std::nullopt;
                 return Flow::FallsThrough;
             } else if constexpr (std::is_same_v<Node, ast::AssignmentStmt>) {
-                // В этом подмножестве цель — только локальное имя, можно в скобках.
-                const ast::Expr *target = node.target.get();
-                while (const auto *paren = std::get_if<ast::ParenthesizedExpr>(&target->value))
-                    target = paren->expression.get();
-                if (!std::holds_alternative<ast::NameExpr>(target->value)) {
-                    fail(SemanticError::InvalidTarget, node.target->range,
-                         "Only a local variable can be assigned");
+                if (!node.target || !node.value) {
+                    fail(SemanticError::InvalidTarget, stmt.range,
+                         "Assignment is missing its target or value");
                     return std::nullopt;
                 }
+
                 const auto target_type = expression(*node.target);
                 if (!target_type)
                     return std::nullopt;
-                const auto assigned = expression(*node.value);
-                if (!assigned)
+                if (info_.places.count(node.target.get()) == 0 ||
+                    std::holds_alternative<ast::ThisExpr>(
+                        unparenthesized(*node.target).value)) {
+                    fail(SemanticError::InvalidTarget, node.target->range,
+                         "Assignment target must be a mutable place");
                     return std::nullopt;
-                if (*target_type != *assigned) {
+                }
+
+                const auto value_type = expression(*node.value);
+                if (!value_type)
+                    return std::nullopt;
+                if (*target_type != *value_type) {
                     fail(SemanticError::InvalidType, node.value->range,
-                         "Assigned value type does not match the variable type");
+                         "Assigned value type does not match the target type");
                     return std::nullopt;
                 }
                 return Flow::FallsThrough;
             } else if constexpr (std::is_same_v<Node, ast::ExpressionStmt>) {
-                if (!std::holds_alternative<ast::CallExpr>(node.expression->value)) {
+                if (!node.expression) {
+                    fail(SemanticError::InvalidCall, stmt.range,
+                         "Expression statement is empty");
+                    return std::nullopt;
+                }
+                const auto &expression_node = unparenthesized(*node.expression);
+                const auto *call_node = std::get_if<ast::CallExpr>(&expression_node.value);
+                if (!call_node) {
                     fail(SemanticError::InvalidType, node.expression->range,
                          "Only a call can be used as a statement");
                     return std::nullopt;
                 }
-                if (!expression(*node.expression))
+
+                const auto type = expression(*node.expression);
+                if (!type)
                     return std::nullopt;
+
+                const auto target = info_.calls.find(call_node);
+                if (target != info_.calls.end() &&
+                    std::holds_alternative<BuiltinFunction>(target->second) &&
+                    std::get<BuiltinFunction>(target->second) == BuiltinFunction::Exit) {
+                    return Flow::Stops;
+                }
                 return Flow::FallsThrough;
             } else if constexpr (std::is_same_v<Node, ast::IfStmt>) {
                 return branch(node);
             } else if constexpr (std::is_same_v<Node, ast::WhileStmt>) {
-                const auto condition = expression(*node.condition);
-                if (!condition)
+                const auto condition_type = expression(*node.condition);
+                if (!condition_type)
                     return std::nullopt;
-                if (*condition != SemanticType::Bool) {
+                if (*condition_type != SemanticType::Bool) {
                     fail(SemanticError::InvalidType, node.condition->range,
                          "Loop condition must be bool");
                     return std::nullopt;
                 }
+
                 ++loop_depth_;
-                const auto body = block(node.body);
+                const auto body_flow = block(node.body);
                 --loop_depth_;
-                if (!body)
+                if (!body_flow)
                     return std::nullopt;
-                // Цикл консервативно не доказывает завершение пути.
                 return Flow::FallsThrough;
             } else if constexpr (std::is_same_v<Node, ast::BreakStmt> ||
                                  std::is_same_v<Node, ast::ContinueStmt>) {
                 if (loop_depth_ == 0) {
                     fail(SemanticError::InvalidControlFlow, stmt.range,
-                         std::is_same_v<Node, ast::BreakStmt> ? "'break' outside of a loop"
-                                                              : "'continue' outside of a loop");
+                         std::is_same_v<Node, ast::BreakStmt>
+                             ? "'break' is only valid inside a loop"
+                             : "'continue' is only valid inside a loop");
                     return std::nullopt;
                 }
                 return Flow::Stops;
@@ -118,17 +141,18 @@ std::optional<Flow> Analyzer::statement(const ast::Stmt &stmt) {
                     }
                     return Flow::Stops;
                 }
-                const auto type = expression(*node.value);
-                if (!type)
+
+                const auto returned_type = expression(*node.value);
+                if (!returned_type)
                     return std::nullopt;
                 if (return_type_ == SemanticType::Void) {
                     fail(SemanticError::InvalidType, node.value->range,
-                         "Function without a result cannot return a value");
+                         "Void function cannot return a value");
                     return std::nullopt;
                 }
-                if (*type != return_type_) {
+                if (*returned_type != return_type_) {
                     fail(SemanticError::InvalidType, node.value->range,
-                         "Returned value type does not match the function result");
+                         "Returned value does not match the function result type");
                     return std::nullopt;
                 }
                 return Flow::Stops;
@@ -138,11 +162,12 @@ std::optional<Flow> Analyzer::statement(const ast::Stmt &stmt) {
 }
 
 std::optional<Flow> Analyzer::branch(const ast::IfStmt &stmt) {
-    const auto condition = expression(*stmt.condition);
-    if (!condition)
+    const auto condition_type = expression(*stmt.condition);
+    if (!condition_type)
         return std::nullopt;
-    if (*condition != SemanticType::Bool) {
-        fail(SemanticError::InvalidType, stmt.condition->range, "Condition must be bool");
+    if (*condition_type != SemanticType::Bool) {
+        fail(SemanticError::InvalidType, stmt.condition->range,
+             "Condition must have type bool");
         return std::nullopt;
     }
 
@@ -156,15 +181,15 @@ std::optional<Flow> Analyzer::branch(const ast::IfStmt &stmt) {
     } else if (const auto *else_block = std::get_if<ast::Block>(&stmt.else_branch)) {
         else_flow = block(*else_block);
     } else {
-        else_flow = branch(*std::get<std::unique_ptr<ast::IfStmt>>(stmt.else_branch));
+        const auto &nested_if = *std::get<std::unique_ptr<ast::IfStmt>>(stmt.else_branch);
+        else_flow = branch(nested_if);
     }
     if (!else_flow)
         return std::nullopt;
 
-    // Путь завершён, только если завершают обе ветви.
-    if (*then_flow == Flow::Stops && *else_flow == Flow::Stops)
-        return Flow::Stops;
-    return Flow::FallsThrough;
+    return *then_flow == Flow::Stops && *else_flow == Flow::Stops
+               ? Flow::Stops
+               : Flow::FallsThrough;
 }
 
 } // namespace egg::detail
