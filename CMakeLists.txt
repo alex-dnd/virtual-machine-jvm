@@ -206,15 +206,18 @@ else()
   endif()
 endif()
 
-# S3 — типизация выражений и разрешение вызовов.
-# Тесты помечены [!mayfail], пока S1/S2/S4 остаются заглушками в базовом каркасе.
+# Общий исполняемый файл семантических тестов (S1).
+# Остальные участники добавляют сюда свои tests/test_semantic_*.cpp при слиянии.
 if(BUILD_TESTING)
   add_executable(semantic_tests
+    tests/test_semantic_declarations.cpp
+    tests/test_semantic_scopes.cpp
     tests/test_semantic_expressions.cpp
   )
   target_link_libraries(semantic_tests PRIVATE
-    egg_parser
     egg_semantic
+    egg_parser
+    egg_lexer
     Catch2::Catch2WithMain
   )
   if(MSVC)
