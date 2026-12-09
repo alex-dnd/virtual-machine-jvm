@@ -39,7 +39,7 @@ const egg::SemanticDiagnostic& get_error(const egg::SemanticResult &res) {
 } // namespace
 
 // ТЕСТ 1: Слоты параметров и локальных переменных
-TEST_CASE("Слоты параметров и локальных переменных", "[semantic][scopes][!mayfail]") {
+TEST_CASE("Слоты параметров и локальных переменных", "[semantic][scopes]") {
     // В задании: fn f(int a) -> int { int b = a; return b; } → a=0, b=1
     // Мы пока не можем проверить точные слоты, потому что return b (выражение) и a (выражение)
     // требуют реализации expressions.cpp и statements.cpp.
@@ -59,12 +59,12 @@ TEST_CASE("Слоты параметров и локальных перемен�
     
     // Пока заглушки TODO не заменены, это упадет с исключением logic_error.
     // Когда всё будет готово, должно быть успешно.
-    // Пометка [!mayfail] позволяет тесту падать, пока коллеги не дописали код.
+    // Пометка  позволяет тесту падать, пока коллеги не дописали код.
     REQUIRE(std::holds_alternative<egg::SemanticInfo>(result));
 }
 
 // ТЕСТ 2: Конфликт параметра и локальной переменной
-TEST_CASE("Параметр и локальная с одним именем конфликтуют", "[semantic][scopes][!mayfail]") {
+TEST_CASE("Параметр и локальная с одним именем конфликтуют", "[semantic][scopes]") {
     const auto source = R"(
         fn main() {
         }
@@ -81,7 +81,7 @@ TEST_CASE("Параметр и локальная с одним именем к�
 }
 
 // ТЕСТ 3: Одинаковое имя в соседних блоках допустимо
-TEST_CASE("Одинаковое имя в соседних блоках допустимо", "[semantic][scopes][!mayfail]") {
+TEST_CASE("Одинаковое имя в соседних блоках допустимо", "[semantic][scopes]") {
     const auto source = R"(
         fn main() {
             {
@@ -99,7 +99,7 @@ TEST_CASE("Одинаковое имя в соседних блоках допу
 }
 
 // ТЕСТ 4: Использование переменной до её объявления
-TEST_CASE("int x = x; → UnknownName", "[semantic][scopes][!mayfail]") {
+TEST_CASE("int x = x; → UnknownName", "[semantic][scopes]") {
     const auto source = R"(
         fn main() {
             int x = x;

@@ -213,6 +213,7 @@ if(BUILD_TESTING)
     tests/test_semantic_declarations.cpp
     tests/test_semantic_scopes.cpp
     tests/test_semantic_expressions.cpp
+    tests/test_semantic_statements.cpp
     tests/test_semantic_spec.cpp
   )
   target_link_libraries(semantic_tests PRIVATE

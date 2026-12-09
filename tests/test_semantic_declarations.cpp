@@ -93,13 +93,13 @@ TEST_CASE("S1: неподдержанные типы в сигнатуре — U
 }
 
 // Сквозные проверки: требуют реализации S2–S4, до интеграции падают на их TODO.
-TEST_CASE("S1: main с явным -> void и вызов вперёд", "[semantic][declarations][!mayfail]") {
+TEST_CASE("S1: main с явным -> void и вызов вперёд", "[semantic][declarations]") {
     auto a = test::analyze("fn main() -> void { f(); }\nfn f() {}\n");
     CHECK(a.ok());
 }
 
 TEST_CASE("S1: пример из docs/semantic-stage.md проходит",
-          "[semantic][declarations][!mayfail]") {
+          "[semantic][declarations]") {
     auto a = test::analyze(R"egg(fn main() {
     int x = next(41);
     println(x + 0);
@@ -111,7 +111,7 @@ fn next(int x) -> int {
     CHECK(a.ok());
 }
 
-TEST_CASE("S1: взаимная рекурсия", "[semantic][declarations][!mayfail]") {
+TEST_CASE("S1: взаимная рекурсия", "[semantic][declarations]") {
     auto a = test::analyze(R"egg(fn is_even(int n) -> bool {
     if (n == 0) { return true; }
     return is_odd(n - 1);
