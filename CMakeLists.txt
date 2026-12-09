@@ -205,3 +205,23 @@ else()
     target_link_options(egg_semantic PUBLIC ${EGG_SANITIZER_FLAGS})
   endif()
 endif()
+
+# Общий исполняемый файл семантических тестов (S1).
+# Остальные участники добавляют сюда свои tests/test_semantic_*.cpp при слиянии.
+if(BUILD_TESTING)
+  add_executable(semantic_tests
+    tests/test_semantic_declarations.cpp
+    tests/test_semantic_scopes.cpp
+    tests/test_semantic_expressions.cpp
+  )
+  target_link_libraries(semantic_tests PRIVATE
+    egg_semantic
+    egg_parser
+    egg_lexer
+    Catch2::Catch2WithMain
+  )
+  if(MSVC)
+    target_compile_options(semantic_tests PRIVATE /utf-8)
+  endif()
+  catch_discover_tests(semantic_tests)
+endif()
