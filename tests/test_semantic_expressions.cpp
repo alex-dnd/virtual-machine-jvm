@@ -61,7 +61,7 @@ void check_single_line_range(egg::SourceRange range, const std::string &source,
 } // namespace
 
 TEST_CASE("Comparison expressions receive bool annotations",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source = "fn main() { bool result = 1 < 2; }";
     auto program = parse_program(source);
     const auto &main = function(program, 0);
@@ -78,7 +78,7 @@ TEST_CASE("Comparison expressions receive bool annotations",
 }
 
 TEST_CASE("Invalid binary operand types are rejected",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source = "fn main() { int result = true + 1; }";
     auto program = parse_program(source, "invalid-types.egg");
 
@@ -91,7 +91,7 @@ TEST_CASE("Invalid binary operand types are rejected",
 }
 
 TEST_CASE("read_int rejects arguments",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source = "fn main() { read_int(1); }";
     auto program = parse_program(source, "invalid-call.egg");
 
@@ -104,7 +104,7 @@ TEST_CASE("read_int rejects arguments",
 }
 
 TEST_CASE("The minimum int64 value is accepted only under unary minus",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source =
         "fn main() { int value = -9223372036854775808; }";
     auto program = parse_program(source);
@@ -121,7 +121,7 @@ TEST_CASE("The minimum int64 value is accepted only under unary minus",
 }
 
 TEST_CASE("A positive integer magnitude outside int64 is rejected",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source =
         "fn main() { int value = 9223372036854775808; }";
     auto program = parse_program(source, "integer-range.egg");
@@ -135,7 +135,7 @@ TEST_CASE("A positive integer magnitude outside int64 is rejected",
 }
 
 TEST_CASE("Nested calls record both targets and annotate the inner result",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source =
         "fn main() { println(next(1)); } "
         "fn next(int value) -> int { return value; }";
@@ -165,7 +165,7 @@ TEST_CASE("Nested calls record both targets and annotate the inner result",
 }
 
 TEST_CASE("Void-returning calls still receive expression annotations",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source = "fn main() { helper(); } fn helper() {}";
     auto program = parse_program(source);
     const auto &main = function(program, 0);
@@ -182,7 +182,7 @@ TEST_CASE("Void-returning calls still receive expression annotations",
 }
 
 TEST_CASE("Both operands of logical operators are checked",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source = "fn main() { bool value = false && missing; }";
     auto program = parse_program(source, "logical-right-side.egg");
 
@@ -195,7 +195,7 @@ TEST_CASE("Both operands of logical operators are checked",
 }
 
 TEST_CASE("Unsupported expression forms are reported explicitly",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source = "fn main() { int value = 'x'; }";
     auto program = parse_program(source, "unsupported-char.egg");
 
@@ -208,7 +208,7 @@ TEST_CASE("Unsupported expression forms are reported explicitly",
 }
 
 TEST_CASE("Builtins resolve to their targets and return the specified types",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source =
         "fn main() { print(true); int value = read_int(); }";
     auto program = parse_program(source);
@@ -234,7 +234,7 @@ TEST_CASE("Builtins resolve to their targets and return the specified types",
 }
 
 TEST_CASE("User function arguments must match the declared signature",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source =
         "fn main() { consume(true); } fn consume(int value) {}";
     auto program = parse_program(source, "bad-argument.egg");
@@ -248,7 +248,7 @@ TEST_CASE("User function arguments must match the declared signature",
 }
 
 TEST_CASE("The entry point cannot be called explicitly",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source = "fn main() { main(); }";
     auto program = parse_program(source, "main-call.egg");
 
@@ -264,7 +264,7 @@ TEST_CASE("The entry point cannot be called explicitly",
 }
 
 TEST_CASE("The right side of logical OR is checked statically",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source = "fn main() { bool value = true || missing; }";
     auto program = parse_program(source, "logical-or-right-side.egg");
 
@@ -277,7 +277,7 @@ TEST_CASE("The right side of logical OR is checked statically",
 }
 
 TEST_CASE("A local variable is not a callable function",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source = "fn main() { int value = 1; value(); }";
     auto program = parse_program(source, "local-call.egg");
 
@@ -293,7 +293,7 @@ TEST_CASE("A local variable is not a callable function",
 }
 
 TEST_CASE("Parenthesized expressions preserve their inner type",
-          "[semantic][expressions][!mayfail]") {
+          "[semantic][expressions]") {
     const std::string source = "fn main() { bool value = (true); }";
     auto program = parse_program(source);
     const auto &main = function(program, 0);
