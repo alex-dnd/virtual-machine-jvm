@@ -9,9 +9,23 @@ namespace egg::vm::detail {
 using bytecode::Instruction;
 using bytecode::Opcode;
 
+// Место хранения: корень (слот активного кадра) и путь из шагов.
+// Контракт: docs/vm-values-and-heap.md, раздел «Места хранения».
+enum class PlaceRoot { Local, Construction };
+struct FieldStep {
+    Id field;
+};
+struct IndexStep {
+    std::int64_t index;
+};
+using PathStep = std::variant<FieldStep, IndexStep>;
+
 struct Place {
+    PlaceRoot root;
     std::size_t frame;
     Id slot;
+    std::vector<PathStep> path;
+    bool whole_this = false;
 };
 
 using Operand = std::variant<Value, Place>;
@@ -53,10 +67,18 @@ private:
     bool pop_bool();
     void push(Value value);
 
-    std::optional<Value> &slot(const Place &place);
-    Value &read(const Place &place);
-    Place local(Id id) const { return {frames_.size() - 1, id}; }
-    void store(const Place &place, Value value);
+    // places.cpp
+    std::optional<Value> &slot(std::size_t frame, Id id);
+    const std::optional<Value> &slot(std::size_t frame, Id id) const;
+    Place local(Id id) const { return {PlaceRoot::Local, frames_.size() - 1, id, {}, false}; }
+    const Value &place_root(const Place &place) const;
+    Value &place_root(const Place &place);
+    const Value &resolve_read(const Place &place) const;
+    Value &resolve_write(const Place &place);
+    const Value &index_step(const Value &vector, std::int64_t index) const;
+    void store_local(Id id, Value value);
+    void index_place();
+    void write_place();
     void end_local(Id id);
 
     void arithmetic(Opcode opcode);

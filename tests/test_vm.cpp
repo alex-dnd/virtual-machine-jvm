@@ -170,3 +170,63 @@ TEST_CASE("EXIT_TEXT keeps the decoded bytes and stops execution", "[vm]") {
     CHECK(run.error->message == std::string("a\0b", 3));
     CHECK(run.output.empty());
 }
+
+// ---------------------------------------------------------------- 7.4: места хранения в слотах
+// Индексные сценарии (V7-18…V7-22) лежат в test_vm_vectors.cpp и оживут после векторов 7.3.
+
+namespace {
+
+std::vector<bytecode::Opcode> opcodes(const bytecode::Function &function) {
+    std::vector<bytecode::Opcode> result;
+    for (const auto &instruction : function.code)
+        result.push_back(instruction.opcode);
+    return result;
+}
+
+} // namespace
+
+TEST_CASE("Assignment writes a local slot through LOCAL_PLACE and WRITE_PLACE", "[vm][places]") {
+    const auto module = source_module("fn main() { int x = 1; x = x + 4; println(x); }");
+    const auto code = opcodes(module.functions.at(module.entry));
+    REQUIRE(std::find(code.begin(), code.end(), bytecode::Opcode::LocalPlace) != code.end());
+    REQUIRE(std::find(code.begin(), code.end(), bytecode::Opcode::WritePlace) != code.end());
+    const auto run = execute(module);
+    REQUIRE_FALSE(run.error);
+    CHECK(run.output == "5\n");
+}
+
+TEST_CASE("Place checks reject invalid bytecode on the executed path", "[vm][places]") {
+    auto module = source_module("fn main() { int x = 1; x = 5; println(x); }");
+    auto &code = module.functions.at(module.entry).code;
+    const auto write = std::find_if(code.begin(), code.end(), [](const auto &op) {
+        return op.opcode == bytecode::Opcode::WritePlace;
+    });
+    REQUIRE(write != code.end());
+
+    SECTION("INDEX_PLACE on a place that is not a vector") {
+        auto index = *write;
+        index.opcode = bytecode::Opcode::IndexPlace;
+        code.insert(write, index);
+        const auto run = execute(module);
+        REQUIRE(run.error);
+        CHECK(run.error->kind == vm::ErrorKind::InvalidBytecode);
+        CHECK(run.error->message == "Index step requires a vector");
+        CHECK(run.output.empty());
+    }
+    SECTION("WRITE_PLACE with a value of another type") {
+        const auto constant = std::prev(write);
+        REQUIRE(constant->opcode == bytecode::Opcode::Const);
+        module.constants[constant->operand] = true;
+        const auto run = execute(module);
+        REQUIRE(run.error);
+        CHECK(run.error->kind == vm::ErrorKind::InvalidBytecode);
+        CHECK(run.error->message == "Value type does not match the place type");
+    }
+    SECTION("READ_PLACE needs a place, not a value") {
+        write->opcode = bytecode::Opcode::ReadPlace;
+        const auto run = execute(module);
+        REQUIRE(run.error);
+        CHECK(run.error->kind == vm::ErrorKind::InvalidBytecode);
+        CHECK(run.error->message == "Expected a place on the operand stack");
+    }
+}
