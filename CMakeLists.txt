@@ -230,7 +230,9 @@ if(BUILD_TESTING)
 endif()
 
 add_library(egg_bytecode
+  src/bytecode/asm.cpp
   src/bytecode/compiler.cpp
+  src/bytecode/disasm.cpp
   src/bytecode/expressions.cpp
   src/bytecode/reader.cpp
   src/bytecode/statements.cpp
@@ -245,7 +247,10 @@ add_library(egg_vm
   src/vm/heap.cpp
   src/vm/io.cpp
   src/vm/machine.cpp
+  src/vm/objects.cpp
+  src/vm/calls.cpp
   src/vm/places.cpp
+  src/vm/trace.cpp
   src/vm/value.cpp
   src/vm/vectors.cpp
 )
@@ -281,14 +286,14 @@ if(BUILD_TESTING)
     tests/test_vm.cpp
     tests/test_vm_vectors.cpp
     tests/test_vm_objects.cpp
+    tests/test_vm_tools.cpp
     tests/test_heap.cpp
   )
   target_include_directories(vm_tests PRIVATE src/vm)
   target_link_libraries(vm_tests PRIVATE egg_vm Catch2::Catch2WithMain)
   catch_discover_tests(vm_tests)
 
-  # Сквозные тесты CLI: egg compile -> egg run. DISABLED снимается, когда ВМ
-  # начинает исполнять нужные инструкции (см. docs/vm-test-plan.md).
+  # Сквозные тесты CLI: egg compile -> egg run (см. docs/vm-test-plan.md).
   # Необязательный четвёртый аргумент — файл, подаваемый на stdin.
   function(egg_cli_test name source expected)
     set(input)
@@ -311,8 +316,6 @@ if(BUILD_TESTING)
            COMMAND ${CMAKE_COMMAND} -DEGG=$<TARGET_FILE:egg>
                    -DBOILED=${CMAKE_CURRENT_SOURCE_DIR}/examples/factorial_sum.boiled
                    "-DEXPECTED=153\n" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/egg_run.cmake)
-  set_tests_properties(cli_factorial_sum_recompile cli_factorial_sum_boiled
-                       PROPERTIES DISABLED TRUE) # снять после итерации 8
 
   egg_cli_test(cli_nested_copy ${CMAKE_CURRENT_SOURCE_DIR}/tests/programs/nested_copy.egg "2\n3\n")
 endif()

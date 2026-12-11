@@ -9,30 +9,52 @@
 namespace egg::vm::detail {
 
 std::optional<Value> &Machine::slot(std::size_t frame, Id id) {
-    if (frame >= frames_.size() || id >= frames_[frame].slots.size())
+    if (frame >= frames_.size() || frames_[frame].kind != CallFrame::Kind::Function)
         invalid("Invalid local place");
-    return frames_[frame].slots[id];
+    auto &entry = frames_[frame].frame;
+    if (id >= entry.slots.size())
+        invalid("Invalid local place");
+    return entry.slots[id];
 }
 
 const std::optional<Value> &Machine::slot(std::size_t frame, Id id) const {
-    if (frame >= frames_.size() || id >= frames_[frame].slots.size())
+    if (frame >= frames_.size() || frames_[frame].kind != CallFrame::Kind::Function)
         invalid("Invalid local place");
-    return frames_[frame].slots[id];
+    const auto &entry = frames_[frame].frame;
+    if (id >= entry.slots.size())
+        invalid("Invalid local place");
+    return entry.slots[id];
 }
 
 const Value &Machine::place_root(const Place &place) const {
-    // Корень Construction подключает задача 8.3 вместе с кадрами конструирования.
-    if (place.root != PlaceRoot::Local)
-        unsupported();
-    const auto &value = slot(place.frame, place.slot);
-    if (!value)
-        invalid("Local slot is not live");
-    return *value;
+    if (place.root == PlaceRoot::Local) {
+        const auto &value = slot(place.frame, place.slot);
+        if (!value)
+            invalid("Local slot is not live");
+        return *value;
+    }
+    // Корень Construction доступен, пока поля инициализированы и работает тело конструктора.
+    if (place.frame >= frames_.size() ||
+        frames_[place.frame].kind != CallFrame::Kind::Construction ||
+        frames_[place.frame].construction.phase != ConstructionPhase::Body ||
+        !frames_[place.frame].construction.object)
+        invalid("Construction object is not available");
+    return *frames_[place.frame].construction.object;
 }
 
 Value &Machine::place_root(const Place &place) {
-    const auto &root = std::as_const(*this).place_root(place);
-    return const_cast<Value &>(root);
+    if (place.root == PlaceRoot::Local) {
+        auto &value = slot(place.frame, place.slot);
+        if (!value)
+            invalid("Local slot is not live");
+        return *value;
+    }
+    if (place.frame >= frames_.size() ||
+        frames_[place.frame].kind != CallFrame::Kind::Construction ||
+        frames_[place.frame].construction.phase != ConstructionPhase::Body ||
+        !frames_[place.frame].construction.object)
+        invalid("Construction object is not available");
+    return *frames_[place.frame].construction.object;
 }
 
 // Проверяет, что значение — вектор, а индекс попадает в его текущие границы.
@@ -51,11 +73,18 @@ const Value &Machine::index_step(const Value &vector, std::int64_t index) const 
 const Value &Machine::resolve_read(const Place &place) const {
     const Value *current = &place_root(place);
     for (const auto &step : place.path) {
-        const auto *index = std::get_if<IndexStep>(&step);
-        // Шаги полей добавляет задача 8.2.
-        if (!index)
-            unsupported();
-        current = &index_step(*current, index->index);
+        if (const auto *index = std::get_if<IndexStep>(&step)) {
+            current = &index_step(*current, index->index);
+            continue;
+        }
+        const Id field = std::get<FieldStep>(step).field;
+        if (current->type() >= module_.types.size() ||
+            module_.types[current->type()].kind != bytecode::TypeKind::Class)
+            invalid("Field step requires a class object");
+        const Id cls = module_.types[current->type()].reference;
+        if (field >= module_.classes[cls].fields.size() || field >= current->members().size())
+            invalid("Field index is out of bounds");
+        current = &current->members()[field];
     }
     return *current;
 }
@@ -66,7 +95,11 @@ Value &Machine::resolve_write(const Place &place) {
     // Затем от корня к цели отделяем общие блоки предков.
     Value *current = &place_root(place);
     for (const auto &step : place.path) {
-        const auto index = static_cast<std::size_t>(std::get<IndexStep>(step).index);
+        const std::size_t index = [&] {
+            if (const auto *item = std::get_if<IndexStep>(&step))
+                return static_cast<std::size_t>(item->index);
+            return static_cast<std::size_t>(std::get<FieldStep>(step).field);
+        }();
         current = &current->members_mut()[index];
     }
     return *current;
@@ -86,6 +119,30 @@ void Machine::index_place() {
     (void)index_step(resolve_read(place), index);
     place.path.emplace_back(IndexStep{index});
     place.whole_this = false;
+    frame().stack.emplace_back(std::move(place));
+}
+
+// FIELD_PLACE: P<C>, field -> P<T>. Поле проверяется по текущему типу объекта.
+void Machine::field_place(Id field) {
+    auto place = pop_place();
+    const auto &object = resolve_read(place);
+    if (object.type() >= module_.types.size() ||
+        module_.types[object.type()].kind != bytecode::TypeKind::Class)
+        invalid("Field step requires a class object");
+    const Id cls = module_.types[object.type()].reference;
+    if (field >= module_.classes[cls].fields.size())
+        invalid("Field index is out of bounds");
+    place.path.emplace_back(FieldStep{field});
+    place.whole_this = false;
+    frame().stack.emplace_back(std::move(place));
+}
+
+// THIS_PLACE: — -> P<C>. Копия скрытого получателя, путь можно продлить полем или индексом.
+void Machine::this_place() {
+    if (!frame().receiver)
+        invalid("THIS_PLACE requires a method receiver");
+    auto place = *frame().receiver;
+    place.whole_this = true;
     frame().stack.emplace_back(std::move(place));
 }
 

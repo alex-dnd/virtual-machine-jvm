@@ -14,6 +14,11 @@ void Machine::unsupported() {
 std::optional<Diagnostic> Machine::run() {
     push_frame(module_.entry, {});
     while (!frames_.empty()) {
+        if (frames_.back().kind == CallFrame::Kind::Construction) {
+            if (auto diagnostic = construction_step())
+                return diagnostic;
+            continue;
+        }
         const auto &fn = function();
         const Id pc = frame().pc;
         const auto problem = [&](ErrorKind kind, std::string message, Id location) {
@@ -26,6 +31,8 @@ std::optional<Diagnostic> Machine::run() {
             return problem(ErrorKind::InvalidBytecode, "Control reached the end of the function",
                            static_cast<Id>(fn.code.size() - 1));
 
+        if (trace_)
+            trace_instruction(frame().function, pc);
         ++frame().pc;
         try {
             step(fn.code[pc]);
@@ -81,10 +88,12 @@ void Machine::push(Value value) { frame().stack.emplace_back(std::move(value)); 
 
 void Machine::push_frame(Id id, std::vector<Value> parameters) {
     const auto &fn = module_.functions[id];
-    Frame next{id, 0, std::vector<std::optional<Value>>(fn.slots.size()), {}};
+    Frame next{id, 0, std::vector<std::optional<Value>>(fn.slots.size()), {}, std::nullopt};
     for (std::size_t i = 0; i < parameters.size(); ++i)
         next.slots[i] = std::move(parameters[i]);
-    frames_.push_back(std::move(next));
+    frames_.push_back(CallFrame{CallFrame::Kind::Function, std::move(next), ConstructionFrame{}});
+    if (trace_)
+        trace_mark(">> enter", id, frames_.size() - 1);
 }
 
 void Machine::call(Id id) {
@@ -106,10 +115,14 @@ void Machine::call(Id id) {
 
 void Machine::finish(bool with_value) {
     const auto result = function().result;
+    const Id leaving = frame().function;
+    const std::size_t leaving_depth = frames_.size() - 1;
     if (!with_value) {
         if (result != 0 || !frame().stack.empty())
             invalid("RETURN requires a void function and an empty operand stack");
         frames_.pop_back();
+        if (trace_)
+            trace_mark("<< leave", leaving, leaving_depth);
         return;
     }
 
@@ -120,6 +133,8 @@ void Machine::finish(bool with_value) {
         invalid("Returned value does not match the function type");
     frames_.pop_back();
     push(std::move(value));
+    if (trace_)
+        trace_mark("<< leave", leaving, leaving_depth);
 }
 
 void Machine::step(const Instruction &op) {
@@ -140,7 +155,11 @@ void Machine::step(const Instruction &op) {
         return;
     }
     case Opcode::Default:
-        push(default_value(arg));
+        // Значение класса по умолчанию создаётся конструктором без параметров.
+        if (module_.types[arg].kind == bytecode::TypeKind::Class)
+            construct(module_.types[arg].reference);
+        else
+            push(default_value(arg));
         return;
     case Opcode::LoadLocal:
         push(place_root(local(arg)));
@@ -213,10 +232,17 @@ void Machine::step(const Instruction &op) {
         return;
     }
     case Opcode::ThisPlace:
+        this_place();
+        return;
     case Opcode::FieldPlace:
+        field_place(arg);
+        return;
     case Opcode::CallMethod:
+        call_method(arg);
+        return;
     case Opcode::Construct:
-        unsupported();
+        construct(arg);
+        return;
     }
     invalid("Unknown opcode");
 }
@@ -228,6 +254,11 @@ namespace egg::vm {
 std::optional<Diagnostic> run(const bytecode::Module &module, std::istream &input,
                               std::ostream &output) {
     return detail::Machine(module, input, output).run();
+}
+
+std::optional<Diagnostic> run(const bytecode::Module &module, std::istream &input,
+                              std::ostream &output, std::ostream *trace) {
+    return detail::Machine(module, input, output, trace).run();
 }
 
 } // namespace egg::vm

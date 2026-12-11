@@ -24,6 +24,11 @@ struct Diagnostic {
 std::optional<Diagnostic> run(const bytecode::Module &module, std::istream &input,
                               std::ostream &output);
 
+// Runs a module and, when trace is not null, writes a step-by-step journal to it.
+// The journal goes to a separate stream and does not change program output.
+std::optional<Diagnostic> run(const bytecode::Module &module, std::istream &input,
+                              std::ostream &output, std::ostream *trace);
+
 } // namespace egg::vm
 
 #endif

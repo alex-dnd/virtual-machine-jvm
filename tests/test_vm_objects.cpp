@@ -1,6 +1,5 @@
 // Сквозная приёмка объектной ВМ (итерация 8): значения классов, поля, this, конструкторы и методы.
-// Сценарии — docs/vm-test-plan.md, раздел «Итерация 8». Пока 8.1–8.3 не влиты, тесты помечены
-// [!mayfail]; после слияния 8.3 пометку нужно снять со всего файла.
+// Сценарии — docs/vm-test-plan.md, раздел «Итерация 8».
 
 #include "vm_helpers.h"
 
@@ -34,7 +33,7 @@ bytecode::Id method_of(const bytecode::Module &module, const std::string &owner,
 
 // ---------------------------------------------------------------- 8.1: значения классов
 
-TEST_CASE("V8-01 copying an object gives independent fields", "[vm][iter8][!mayfail]") {
+TEST_CASE("V8-01 copying an object gives independent fields", "[vm][iter8]") {
     expect_output(R"egg(class Counter {
     int value;
 }
@@ -62,7 +61,7 @@ fn main() {
                   "0\n42\n1\n2\n0\n");
 }
 
-TEST_CASE("V8-02 object equality compares fields by value", "[vm][iter8][!mayfail]") {
+TEST_CASE("V8-02 object equality compares fields by value", "[vm][iter8]") {
     expect_output(R"egg(class Point {
     int x;
     int y;
@@ -86,7 +85,7 @@ fn main() {
                   "true\nfalse\ntrue\ntrue\n");
 }
 
-TEST_CASE("V8-03 copying an object does not call the constructor", "[vm][iter8][!mayfail]") {
+TEST_CASE("V8-03 copying an object does not call the constructor", "[vm][iter8]") {
     expect_output(R"egg(class Loud {
     int id;
     constructor() {
@@ -110,7 +109,7 @@ fn main() {
 // ---------------------------------------------------------------- 8.2: поля и this
 
 TEST_CASE("V8-04 field assignment through a vector element changes the original",
-          "[vm][iter8][!mayfail]") {
+          "[vm][iter8]") {
     expect_output(R"egg(class Node {
     int value;
 }
@@ -128,7 +127,7 @@ fn main() {
                   "3\n0\n3\n");
 }
 
-TEST_CASE("V8-05 mixed paths through this, fields and indices", "[vm][iter8][!mayfail]") {
+TEST_CASE("V8-05 mixed paths through this, fields and indices", "[vm][iter8]") {
     expect_output(R"egg(class Cell {
     int value;
 }
@@ -161,7 +160,7 @@ fn main() {
 }
 
 TEST_CASE("V8-06 a stale path after a vector change reports the write position",
-          "[vm][iter8][!mayfail]") {
+          "[vm][iter8]") {
     const auto module = source_module(R"egg(class Node {
     int value;
 }
@@ -176,7 +175,7 @@ fn main() {
     CHECK(run.output.empty());
 }
 
-TEST_CASE("V8-07 reading this as a value makes a copy", "[vm][iter8][!mayfail]") {
+TEST_CASE("V8-07 reading this as a value makes a copy", "[vm][iter8]") {
     expect_output(R"egg(class Node {
     int value;
 
@@ -199,7 +198,7 @@ fn main() {
 // ---------------------------------------------------------------- 8.3: конструкторы и методы
 
 TEST_CASE("V8-08 a method on a vector element changes the element in place",
-          "[vm][iter8][!mayfail]") {
+          "[vm][iter8]") {
     expect_output(R"egg(class Node {
     int value;
 
@@ -219,7 +218,7 @@ fn main() {
                   "2\n");
 }
 
-TEST_CASE("V8-09 a temporary receiver lives for the whole call", "[vm][iter8][!mayfail]") {
+TEST_CASE("V8-09 a temporary receiver lives for the whole call", "[vm][iter8]") {
     expect_output(R"egg(class Acc {
     vector<int> items;
 
@@ -243,7 +242,7 @@ fn main() {
 }
 
 TEST_CASE("V8-10 fields are initialized in order before the constructor body",
-          "[vm][iter8][!mayfail]") {
+          "[vm][iter8]") {
     expect_output(R"egg(class Inner {
     int tag;
     constructor() {
@@ -276,7 +275,7 @@ fn main() {
                   "1\n1\n2\n14\n3\n0\n1\n1\n2\n14\n3\n7\n");
 }
 
-TEST_CASE("V8-11 an explicit constructor receives arguments in order", "[vm][iter8][!mayfail]") {
+TEST_CASE("V8-11 an explicit constructor receives arguments in order", "[vm][iter8]") {
     expect_output(R"egg(class Pair {
     int first;
     int second;
@@ -299,7 +298,7 @@ fn main() {
 }
 
 TEST_CASE("V8-12 without an explicit constructor fields get default values",
-          "[vm][iter8][!mayfail]") {
+          "[vm][iter8]") {
     expect_output(R"egg(class Plain {
     int number;
     bool flag;
@@ -319,7 +318,7 @@ fn main() {
                   "0\nfalse\ntrue\ntrue\ntrue\n");
 }
 
-TEST_CASE("V8-13 recursion, methods and vectors work together", "[vm][iter8][!mayfail]") {
+TEST_CASE("V8-13 recursion, methods and vectors work together", "[vm][iter8]") {
     expect_output(R"egg(class Tree {
     vector<int> values;
     vector<vector<int>> children;
@@ -357,7 +356,7 @@ fn main() {
                   "10\n6\n");
 }
 
-TEST_CASE("V8-14 factorial_sum prints 153", "[vm][iter8][acceptance][!mayfail]") {
+TEST_CASE("V8-14 factorial_sum prints 153", "[vm][iter8][acceptance]") {
     expect_output(R"egg(class Counter {
     int value;
 
@@ -390,7 +389,7 @@ fn main() {
 }
 
 TEST_CASE("V8-15 arena from the specification reuses a released slot",
-          "[vm][iter8][acceptance][!mayfail]") {
+          "[vm][iter8][acceptance]") {
     expect_output(R"egg(class Node {
     int value;
     int next;
@@ -464,7 +463,7 @@ fn main() {
 }
 
 TEST_CASE("V8-16 structural equality with repeatedly shared nested blocks",
-          "[vm][iter8][!mayfail]") {
+          "[vm][iter8]") {
     expect_output(R"egg(class Box {
     vector<int> data;
     vector<vector<int>> nested;
@@ -493,7 +492,7 @@ fn main() {
 // ---------------------------------------------------------------- ошибки получателя
 
 TEST_CASE("V8-17 receiver path that disappears during argument evaluation is a runtime error",
-          "[vm][iter8][!mayfail]") {
+          "[vm][iter8]") {
     const auto module = source_module(R"egg(class Node {
     int value;
 
@@ -511,7 +510,7 @@ fn main() {
     CHECK(run.output.empty()); // тело метода не запускалось
 }
 
-TEST_CASE("V8-18 receiver of a different class is invalid bytecode", "[vm][iter8][!mayfail]") {
+TEST_CASE("V8-18 receiver of a different class is invalid bytecode", "[vm][iter8]") {
     auto module = source_module(R"egg(class A {
     int x;
     fn hit(int v) {
