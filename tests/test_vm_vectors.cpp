@@ -1,6 +1,6 @@
 // Сквозные тесты итерации 7: char, текст, векторы, места хранения и динамическая память.
 // Сценарии — docs/vm-test-plan.md, раздел «Итерация 7». Пока инструкции итерации 7 не влиты,
-// тесты помечены [!mayfail]: они собираются и выполняются, но не роняют ctest.
+// тесты помечены : они собираются и выполняются, но не роняют ctest.
 // После слияния части 2 задачи 7.1 пометку нужно снять со всего файла.
 
 #include "vm_helpers.h"
@@ -10,7 +10,7 @@ using namespace egg::vm_test;
 
 // ---------------------------------------------------------------- 7.1: char, текст, равенство
 
-TEST_CASE("V7-01 char is ordered by ASCII code", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-01 char is ordered by ASCII code", "[vm][iter7]") {
     expect_output(R"egg(fn main() {
     println('a' < 'b');
     println('b' <= 'a');
@@ -23,7 +23,7 @@ TEST_CASE("V7-01 char is ordered by ASCII code", "[vm][iter7][!mayfail]") {
                   "true\nfalse\ntrue\ntrue\ntrue\ntrue\n");
 }
 
-TEST_CASE("V7-02 char and text are printed as raw ASCII bytes", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-02 char and text are printed as raw ASCII bytes", "[vm][iter7]") {
     expect_output(R"egg(fn main() {
     char c = 'x';
     print(c);
@@ -42,7 +42,7 @@ TEST_CASE("V7-02 char and text are printed as raw ASCII bytes", "[vm][iter7][!ma
                   }());
 }
 
-TEST_CASE("V7-03 text literal is an ordinary mutable vector<char>", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-03 text literal is an ordinary mutable vector<char>", "[vm][iter7]") {
     expect_output(R"egg(fn main() {
     vector<char> s = "ab";
     s.push('c');
@@ -56,7 +56,7 @@ TEST_CASE("V7-03 text literal is an ordinary mutable vector<char>", "[vm][iter7]
                   "Abc\n3\ntrue\ntrue\n");
 }
 
-TEST_CASE("V7-04 vector equality compares length and elements", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-04 vector equality compares length and elements", "[vm][iter7]") {
     expect_output(R"egg(fn main() {
     println(vector<int>[1] == vector<int>[1]);
     println(vector<int>[1, 2] == vector<int>[1]);
@@ -71,7 +71,7 @@ TEST_CASE("V7-04 vector equality compares length and elements", "[vm][iter7][!ma
 }
 
 TEST_CASE("V7-05 copied nested vector is equal before change and differs after",
-          "[vm][iter7][!mayfail]") {
+          "[vm][iter7]") {
     expect_output(R"egg(fn main() {
     vector<vector<int>> a = vector<vector<int>>[vector<int>[1, 2], vector<int>[3]];
     vector<vector<int>> b = a;
@@ -88,7 +88,7 @@ TEST_CASE("V7-05 copied nested vector is equal before change and differs after",
                   "true\nfalse\n2\n9\n1\n2\n");
 }
 
-TEST_CASE("V7-06 equality of values that share nested blocks", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-06 equality of values that share nested blocks", "[vm][iter7]") {
     // Один и тот же вложенный вектор многократно разделяется до записи; результат сравнения
     // должен совпадать с независимо построенным значением.
     expect_output(R"egg(fn main() {
@@ -108,7 +108,7 @@ TEST_CASE("V7-06 equality of values that share nested blocks", "[vm][iter7][!may
                   "true\nfalse\n1\n1\n");
 }
 
-TEST_CASE("V7-07 read_line strips only the line ending and keeps NUL", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-07 read_line strips only the line ending and keeps NUL", "[vm][iter7]") {
     const auto module = source_module(R"egg(fn main() {
     vector<char> a = read_line();
     vector<char> b = read_line();
@@ -130,7 +130,7 @@ TEST_CASE("V7-07 read_line strips only the line ending and keeps NUL", "[vm][ite
     CHECK(run.output == "3\n4\n3\n4\ntrue\ntrue\ntrue\nlast\n");
 }
 
-TEST_CASE("V7-08 read_line accepts an empty line", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-08 read_line accepts an empty line", "[vm][iter7]") {
     const auto run = run_source(R"egg(fn main() {
     vector<char> line = read_line();
     println(line.empty());
@@ -141,7 +141,7 @@ TEST_CASE("V7-08 read_line accepts an empty line", "[vm][iter7][!mayfail]") {
     CHECK(run.output == "true\n");
 }
 
-TEST_CASE("V7-09 read_line rejects a byte outside ASCII", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-09 read_line rejects a byte outside ASCII", "[vm][iter7]") {
     const auto module = source_module(R"egg(fn main() {
     println(1);
     vector<char> line = read_line();
@@ -153,7 +153,7 @@ TEST_CASE("V7-09 read_line rejects a byte outside ASCII", "[vm][iter7][!mayfail]
     CHECK(run.output == "1\n");
 }
 
-TEST_CASE("V7-10 read_line after the end of input is an error", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-10 read_line after the end of input is an error", "[vm][iter7]") {
     const auto module = source_module(R"egg(fn main() {
     println(read_line());
     println(read_line());
@@ -174,7 +174,7 @@ TEST_CASE("V7-10 read_line after the end of input is an error", "[vm][iter7][!ma
 
 // ---------------------------------------------------------------- 7.3: инструкции векторов
 
-TEST_CASE("V7-11 push and remove return independent values", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-11 push and remove return independent values", "[vm][iter7]") {
     expect_output(R"egg(fn main() {
     vector<int> xs = vector<int>[1, 2];
     xs.push(3);
@@ -189,7 +189,7 @@ TEST_CASE("V7-11 push and remove return independent values", "[vm][iter7][!mayfa
                   "2\n2\n1\n3\ntrue\n");
 }
 
-TEST_CASE("V7-12 size, empty, pop and clear", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-12 size, empty, pop and clear", "[vm][iter7]") {
     expect_output(R"egg(fn main() {
     vector<int> xs;
     println(xs.empty());
@@ -208,7 +208,7 @@ TEST_CASE("V7-12 size, empty, pop and clear", "[vm][iter7][!mayfail]") {
                   "true\n0\nfalse\n6\n1\ntrue\ntrue\n");
 }
 
-TEST_CASE("V7-13 vector literal evaluates elements left to right", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-13 vector literal evaluates elements left to right", "[vm][iter7]") {
     expect_output(R"egg(fn say(int x) -> int {
     println(x);
     return x * 10;
@@ -222,7 +222,7 @@ fn main() {
 }
 
 TEST_CASE("V7-14 default values of vector elements and nested vectors",
-          "[vm][iter7][!mayfail]") {
+          "[vm][iter7]") {
     expect_output(R"egg(fn main() {
     vector<vector<char>> rows;
     rows.push("ab");
@@ -239,7 +239,7 @@ TEST_CASE("V7-14 default values of vector elements and nested vectors",
                   "2\nab\nz\nfalse\n");
 }
 
-TEST_CASE("V7-15 pop on an empty vector reports the call position", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-15 pop on an empty vector reports the call position", "[vm][iter7]") {
     const auto module = source_module(R"egg(fn main() {
     vector<int> xs = vector<int>[4];
     println(xs.pop());
@@ -251,7 +251,7 @@ TEST_CASE("V7-15 pop on an empty vector reports the call position", "[vm][iter7]
     CHECK(run.output == "4\n");
 }
 
-TEST_CASE("V7-16 remove checks bounds", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-16 remove checks bounds", "[vm][iter7]") {
     for (const std::string index : {"2", "-1"}) {
         CAPTURE(index);
         const auto module = source_module("fn main() {\n    vector<int> xs = vector<int>[1, 2];\n"
@@ -263,7 +263,7 @@ TEST_CASE("V7-16 remove checks bounds", "[vm][iter7][!mayfail]") {
     }
 }
 
-TEST_CASE("V7-17 pop moves out an independent nested vector", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-17 pop moves out an independent nested vector", "[vm][iter7]") {
     expect_output(R"egg(fn main() {
     vector<vector<int>> outer = vector<vector<int>>[vector<int>[1]];
     outer.push(outer[0]);
@@ -280,7 +280,7 @@ TEST_CASE("V7-17 pop moves out an independent nested vector", "[vm][iter7][!mayf
 // ---------------------------------------------------------------- 7.4: индексные места хранения
 
 TEST_CASE("V7-18 nested index assignment changes the element in place",
-          "[vm][iter7][!mayfail]") {
+          "[vm][iter7]") {
     expect_output(R"egg(fn main() {
     vector<vector<int>> rows = vector<vector<int>>[vector<int>[1, 2], vector<int>[3, 4]];
     rows[0][1] = 9;
@@ -294,7 +294,7 @@ TEST_CASE("V7-18 nested index assignment changes the element in place",
 }
 
 TEST_CASE("V7-19 assignment path is resolved again after the right side",
-          "[vm][iter7][!mayfail]") {
+          "[vm][iter7]") {
     SECTION("[10, 20] becomes [20]") {
         expect_output(R"egg(fn main() {
     vector<int> xs = vector<int>[10, 20];
@@ -318,7 +318,7 @@ TEST_CASE("V7-19 assignment path is resolved again after the right side",
     }
 }
 
-TEST_CASE("V7-20 index expression is evaluated exactly once", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-20 index expression is evaluated exactly once", "[vm][iter7]") {
     expect_output(R"egg(fn pick(int i) -> int {
     println(i);
     return i;
@@ -335,7 +335,7 @@ fn main() {
 }
 
 TEST_CASE("V7-21 reading or writing out of bounds reports the index position",
-          "[vm][iter7][!mayfail]") {
+          "[vm][iter7]") {
     SECTION("Read past the end") {
         const auto module = source_module(R"egg(fn main() {
     vector<int> xs = vector<int>[1];
@@ -357,7 +357,7 @@ TEST_CASE("V7-21 reading or writing out of bounds reports the index position",
 }
 
 TEST_CASE("V7-22 self-assignment and overlapping paths keep the right side",
-          "[vm][iter7][!mayfail]") {
+          "[vm][iter7]") {
     expect_output(R"egg(fn main() {
     vector<vector<int>> v = vector<vector<int>>[vector<int>[1, 2]];
     v = v;
@@ -372,7 +372,7 @@ TEST_CASE("V7-22 self-assignment and overlapping paths keep the right side",
                   "2\n2\n2\n");
 }
 
-TEST_CASE("V7-23 arguments and results are independent copies", "[vm][iter7][!mayfail]") {
+TEST_CASE("V7-23 arguments and results are independent copies", "[vm][iter7]") {
     expect_output(R"egg(fn grow(vector<int> xs) -> vector<int> {
     xs.push(99);
     return xs;
@@ -391,7 +391,7 @@ fn main() {
 // ---------------------------------------------------------------- общая приёмка итерации 7
 
 TEST_CASE("V7-24 iteration acceptance: copy a nested vector, grow the copy, print both sizes",
-          "[vm][iter7][acceptance][!mayfail]") {
+          "[vm][iter7][acceptance]") {
     expect_output(R"egg(fn main() {
     vector<vector<int>> original = vector<vector<int>>[vector<int>[1, 2], vector<int>[3]];
     vector<vector<int>> copy = original;
@@ -406,7 +406,7 @@ TEST_CASE("V7-24 iteration acceptance: copy a nested vector, grow the copy, prin
                   "2\n3\n2\n3\n");
 }
 
-TEST_CASE("V7-25 many short-lived vectors run without leaks", "[vm][iter7][memory][!mayfail]") {
+TEST_CASE("V7-25 many short-lived vectors run without leaks", "[vm][iter7][memory]") {
     // Под санитайзерами (EGG_SANITIZE=ON) LeakSanitizer проверяет, что блоки освобождаются.
     expect_output(R"egg(fn main() {
     int i = 0;

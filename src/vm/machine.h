@@ -4,6 +4,9 @@
 #include "egg/vm.h"
 #include "heap.h"
 
+#include <string>
+#include <string_view>
+
 namespace egg::vm::detail {
 
 using bytecode::Instruction;
@@ -85,6 +88,20 @@ private:
     void compare(Id comparison, Id type);
     void builtin(bytecode::Builtin builtin);
     std::int64_t read_int();
+
+    // vectors.cpp (7.3)
+    Value make_vector(Id type, std::vector<Value> elements);
+    Value default_value(Id type);
+    void vector_builtin(bytecode::Builtin builtin);
+
+    // io.cpp (7.1)
+    std::string read_line();
+    Value make_text(std::string_view ascii);
+    void write_value(const Value &value);
+    bool is_text(const Value &value) const;
+
+    // arithmetic.cpp (7.1)
+    bool equal_values(const Value &left, const Value &right) const;
 
     [[noreturn]] static void invalid(const char *message);
     [[noreturn]] static void unsupported();
