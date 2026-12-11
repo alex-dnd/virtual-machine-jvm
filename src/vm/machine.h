@@ -4,6 +4,7 @@
 #include "egg/vm.h"
 #include "heap.h"
 
+#include <iosfwd>
 #include <string>
 #include <string_view>
 
@@ -34,10 +35,32 @@ struct Place {
 using Operand = std::variant<Value, Place>;
 
 struct Frame {
-    Id function;
-    Id pc;
+    Id function = 0;
+    Id pc = 0;
     std::vector<std::optional<Value>> slots;
     std::vector<Operand> stack;
+    std::optional<Place> receiver;
+};
+
+// Фазы кадра конструирования (8.3): поля по порядку, тело конструктора, выдача значения.
+enum class ConstructionPhase { Fields, Body, Result };
+
+struct ConstructionFrame {
+    Id class_id;
+    ConstructionPhase phase;
+    std::optional<Value> object;
+    std::vector<Value> arguments;
+    std::size_t next_field;
+    Id function;
+    Id pc;
+};
+
+// Кадр вызова: либо исполняемая функция, либо кадр конструирования объекта.
+struct CallFrame {
+    enum class Kind { Function, Construction };
+    Kind kind;
+    Frame frame;
+    ConstructionFrame construction;
 };
 
 struct Fault {
@@ -47,19 +70,27 @@ struct Fault {
 
 class Machine {
 public:
-    Machine(const bytecode::Module &module, std::istream &input, std::ostream &output)
-        : module_(module), input_(input), output_(output) {}
+    Machine(const bytecode::Module &module, std::istream &input, std::ostream &output,
+            std::ostream *trace = nullptr)
+        : module_(module), input_(input), output_(output), trace_(trace) {}
 
     std::optional<Diagnostic> run();
 
 private:
-    Frame &frame() { return frames_.back(); }
+    Frame &frame() {
+        if (frames_.empty() || frames_.back().kind != CallFrame::Kind::Function)
+            invalid("No executing frame");
+        return frames_.back().frame;
+    }
     const bytecode::Function &function() const {
-        return module_.functions[frames_.back().function];
+        if (frames_.empty() || frames_.back().kind != CallFrame::Kind::Function)
+            invalid("No executing frame");
+        return module_.functions[frames_.back().frame.function];
     }
 
     void step(const Instruction &op);
     void push_frame(Id id, std::vector<Value> parameters);
+    void push_method_frame(Id id, Place receiver, std::vector<Value> parameters);
     void call(Id id);
     void finish(bool with_value);
 
@@ -81,8 +112,21 @@ private:
     const Value &index_step(const Value &vector, std::int64_t index) const;
     void store_local(Id id, Value value);
     void index_place();
+    void field_place(Id field);
+    void this_place();
     void write_place();
     void end_local(Id id);
+
+    // calls.cpp (8.3): конструкторы и вызовы методов.
+    std::optional<Diagnostic> construction_step();
+    void construction_fields();
+    void start_construction(Id class_id, std::vector<Value> arguments);
+    void construct(Id class_id);
+    void call_method(Id id);
+
+    // objects.cpp (8.1): значения классов.
+    Value make_empty_object(Id class_id);
+    Id class_of(const Value &value) const;
 
     void arithmetic(Opcode opcode);
     void compare(Id comparison, Id type);
@@ -100,6 +144,11 @@ private:
     void write_value(const Value &value);
     bool is_text(const Value &value) const;
 
+    // trace.cpp (8.7): журнал исполнения в отдельный поток.
+    void trace_instruction(Id function, Id pc);
+    void trace_mark(std::string_view action, Id function, std::size_t depth);
+    std::string trace_stack() const;
+
     // arithmetic.cpp (7.1)
     bool equal_values(const Value &left, const Value &right) const;
 
@@ -109,8 +158,9 @@ private:
     const bytecode::Module &module_;
     std::istream &input_;
     std::ostream &output_;
+    std::ostream *trace_;
     Heap heap_;
-    std::vector<Frame> frames_;
+    std::vector<CallFrame> frames_;
 };
 
 } // namespace egg::vm::detail
