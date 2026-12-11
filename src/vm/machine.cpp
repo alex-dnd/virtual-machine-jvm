@@ -133,19 +133,14 @@ void Machine::step(const Instruction &op) {
             push(Value(*boolean));
         else if (const auto *character = std::get_if<CharacterValue>(&constant))
             push(Value(*character));
+        else if (const auto *text = std::get_if<TextValue>(&constant))
+            push(make_text(text->ascii));
         else
             unsupported();
         return;
     }
     case Opcode::Default:
-        if (arg == 1)
-            push(Value(std::int64_t{0}));
-        else if (arg == 2)
-            push(Value(false));
-        else if (arg == 3)
-            push(Value(CharacterValue{0}));
-        else
-            unsupported();
+        push(default_value(arg));
         return;
     case Opcode::LoadLocal:
         push(place_root(local(arg)));
@@ -208,9 +203,17 @@ void Machine::step(const Instruction &op) {
         return;
     case Opcode::ExitText:
         throw Fault{ErrorKind::Exit, std::get<TextValue>(module_.constants[arg]).ascii};
+    case Opcode::MakeVector: {
+        std::vector<Value> elements;
+        elements.reserve(op.second_operand);
+        for (Id index = 0; index < op.second_operand; ++index)
+            elements.push_back(pop_value());
+        std::reverse(elements.begin(), elements.end());
+        push(make_vector(arg, std::move(elements)));
+        return;
+    }
     case Opcode::ThisPlace:
     case Opcode::FieldPlace:
-    case Opcode::MakeVector:
     case Opcode::CallMethod:
     case Opcode::Construct:
         unsupported();

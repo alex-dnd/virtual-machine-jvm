@@ -247,6 +247,7 @@ add_library(egg_vm
   src/vm/machine.cpp
   src/vm/places.cpp
   src/vm/value.cpp
+  src/vm/vectors.cpp
 )
 target_link_libraries(egg_vm PUBLIC egg_bytecode)
 
@@ -314,5 +315,4 @@ if(BUILD_TESTING)
                        PROPERTIES DISABLED TRUE) # снять после итерации 8
 
   egg_cli_test(cli_nested_copy ${CMAKE_CURRENT_SOURCE_DIR}/tests/programs/nested_copy.egg "2\n3\n")
-  set_tests_properties(cli_nested_copy PROPERTIES DISABLED TRUE) # снять после итерации 7
 endif()
