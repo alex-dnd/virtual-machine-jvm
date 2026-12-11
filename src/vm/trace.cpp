@@ -12,25 +12,11 @@
 namespace egg::vm::detail {
 namespace {
 
-std::string function_label(const bytecode::Module &module, Id id) {
-    if (id >= module.functions.size())
-        return "?";
-    const auto &function = module.functions[id];
-    const auto name = function.name < module.strings.size()
-                          ? module.strings[function.name]
-                          : std::string{"?"};
-    if (function.kind == bytecode::FunctionKind::Method &&
-        function.owner < module.classes.size() &&
-        module.classes[function.owner].name < module.strings.size())
-        return module.strings[module.classes[function.owner].name] + "." + name;
-    return name;
-}
-
 std::string escape(std::string_view text) {
     std::string result;
     for (const char item : text) {
         const auto byte = static_cast<unsigned char>(item);
-        if (byte >= 0x20 && byte < 0x7F && item != '"' && item != '\\') {
+        if (byte >= 0x20 && byte != 0x7F && item != '"' && item != '\\') {
             result += item;
         } else if (item == '"' || item == '\\') {
             result += '\\';
@@ -43,6 +29,18 @@ std::string escape(std::string_view text) {
         }
     }
     return result;
+}
+
+std::string function_label(const bytecode::Module &module, Id id) {
+    if (id >= module.functions.size())
+        return "?";
+    const auto &function = module.functions[id];
+    const auto name = function.name < module.strings.size() ? escape(module.strings[function.name])
+                                                            : std::string{"?"};
+    if (function.kind == bytecode::FunctionKind::Method && function.owner < module.classes.size() &&
+        module.classes[function.owner].name < module.strings.size())
+        return escape(module.strings[module.classes[function.owner].name]) + "." + name;
+    return name;
 }
 
 std::string value_text(const bytecode::Module &module, const Value &value) {

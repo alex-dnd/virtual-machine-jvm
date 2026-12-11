@@ -84,12 +84,16 @@ inline SourceRange builtin_range(const bytecode::Module &module, const std::stri
     return {};
 }
 
-inline void expect_runtime_error_at(const Execution &run, const SourceRange &range) {
+inline void expect_error_at(const Execution &run, vm::ErrorKind kind, const SourceRange &range) {
     REQUIRE(run.error);
-    CHECK(run.error->kind == vm::ErrorKind::Runtime);
+    CHECK(run.error->kind == kind);
     CHECK(run.error->source_name == "test.egg");
     CHECK(run.error->range.begin.line == range.begin.line);
     CHECK(run.error->range.begin.column == range.begin.column);
+}
+
+inline void expect_runtime_error_at(const Execution &run, const SourceRange &range) {
+    expect_error_at(run, vm::ErrorKind::Runtime, range);
 }
 
 } // namespace egg::vm_test

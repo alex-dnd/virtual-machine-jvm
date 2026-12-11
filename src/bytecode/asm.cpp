@@ -505,7 +505,10 @@ private:
 
     void parse_entry(const Line &line, const std::vector<Token> &tokens) {
         expect(tokens, 2, line);
+        if (entry_seen_)
+            fail(token_range(line, tokens[0]), "Duplicate entry directive");
         module_.entry = parse_id(tokens[1], line, "entry function id");
+        entry_seen_ = true;
     }
 
     void parse_instruction(const Line &line, const std::vector<Token> &tokens) {
@@ -568,9 +571,16 @@ private:
         try {
             const auto bytes = serialize(module_);
             const auto loaded = deserialize(bytes);
-            if (const auto *error = std::get_if<LoadDiagnostic>(&loaded))
-                fail(point(1), "Invalid module: " + error->message + " (byte " +
-                                   std::to_string(error->byte_offset) + ")");
+            if (const auto *error = std::get_if<LoadDiagnostic>(&loaded)) {
+                auto range = point(1);
+                if (error->function && *error->function < module_.functions.size()) {
+                    const auto &code = module_.functions[*error->function].code;
+                    if (error->pc && *error->pc < code.size())
+                        range = code[*error->pc].range;
+                }
+                fail(range, "Invalid module: " + error->message + " (byte " +
+                                std::to_string(error->byte_offset) + ")");
+            }
             return std::get<Module>(loaded);
         } catch (const std::length_error &error) {
             fail(point(1), error.what());
@@ -581,6 +591,7 @@ private:
     std::string source_name_;
     std::vector<Line> lines_;
     Module module_;
+    bool entry_seen_ = false;
     std::optional<Id> current_class_;
     std::optional<Id> current_function_;
     std::vector<std::vector<std::pair<std::string, Id>>> labels_;

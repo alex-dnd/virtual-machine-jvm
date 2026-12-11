@@ -79,7 +79,7 @@ void Machine::write_value(const Value &value) {
         }
         output_.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
     } else {
-        unsupported();
+        invalid("PRINT and PRINTLN require int, bool, char or vector<char>");
     }
 }
 

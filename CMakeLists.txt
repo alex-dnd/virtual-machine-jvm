@@ -318,4 +318,8 @@ if(BUILD_TESTING)
                    "-DEXPECTED=153\n" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/egg_run.cmake)
 
   egg_cli_test(cli_nested_copy ${CMAKE_CURRENT_SOURCE_DIR}/tests/programs/nested_copy.egg "2\n3\n")
+  egg_cli_test(cli_shared_equality
+               ${CMAKE_CURRENT_SOURCE_DIR}/tests/programs/shared_equality.egg
+               "true\nfalse\n0\n")
+  set_tests_properties(cli_shared_equality PROPERTIES TIMEOUT 20)
 endif()

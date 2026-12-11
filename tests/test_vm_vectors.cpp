@@ -1,7 +1,5 @@
 // Сквозные тесты итерации 7: char, текст, векторы, места хранения и динамическая память.
-// Сценарии — docs/vm-test-plan.md, раздел «Итерация 7». Пока инструкции итерации 7 не влиты,
-// тесты помечены : они собираются и выполняются, но не роняют ctest.
-// После слияния части 2 задачи 7.1 пометку нужно снять со всего файла.
+// Сценарии — docs/vm-test-plan.md, раздел «Итерация 7».
 
 #include "vm_helpers.h"
 
@@ -423,4 +421,51 @@ TEST_CASE("V7-25 many short-lived vectors run without leaks", "[vm][iter7][memor
 }
 )egg",
                   "2000\n");
+}
+
+TEST_CASE("V7-26 PRINT and PRINTLN reject non-text vectors", "[vm][iter7]") {
+    auto module = source_module(R"egg(fn discard(vector<int> items) {}
+fn main() {
+    discard(vector<int>[1]);
+}
+)egg");
+    auto &code = module.functions.at(module.entry).code;
+    const auto call = std::find_if(code.begin(), code.end(), [](const auto &op) {
+        return op.opcode == bytecode::Opcode::Call;
+    });
+    REQUIRE(call != code.end());
+    call->opcode = bytecode::Opcode::Builtin;
+    for (const auto builtin : {bytecode::Builtin::Print, bytecode::Builtin::Println}) {
+        call->operand = static_cast<bytecode::Id>(builtin);
+        CAPTURE(call->operand);
+        const auto run = execute(module);
+        expect_error_at(run, vm::ErrorKind::InvalidBytecode, call->range);
+        CHECK(run.error->message == "PRINT and PRINTLN require int, bool, char or vector<char>");
+        CHECK(run.output.empty());
+    }
+}
+
+TEST_CASE("V7-27 MAKE_VECTOR checks the operand count and types", "[vm][iter7]") {
+    auto module = source_module(R"egg(fn main() {
+    vector<int> items = vector<int>[1];
+}
+)egg");
+    auto &code = module.functions.at(module.entry).code;
+    const auto make_vector = std::find_if(code.begin(), code.end(), [](const auto &op) {
+        return op.opcode == bytecode::Opcode::MakeVector;
+    });
+    REQUIRE(make_vector != code.end());
+
+    SECTION("the stack has fewer operands than the element count") {
+        make_vector->second_operand = 2;
+        const auto run = execute(module);
+        expect_error_at(run, vm::ErrorKind::InvalidBytecode, make_vector->range);
+        CHECK(run.error->message == "Not enough elements on the operand stack for MAKE_VECTOR");
+    }
+    SECTION("an operand has the wrong element type") {
+        module.constants.at(0) = false;
+        const auto run = execute(module);
+        expect_error_at(run, vm::ErrorKind::InvalidBytecode, make_vector->range);
+        CHECK(run.error->message == "Vector element type does not match");
+    }
 }

@@ -478,8 +478,9 @@ fn main() {
     Box shared = make();
     vector<Box> left = vector<Box>[shared, shared, shared];
     vector<vector<Box>> deep = vector<vector<Box>>[left, left];
-    vector<vector<Box>> built = vector<vector<Box>>[
-        vector<Box>[make(), make(), make()], vector<Box>[make(), make(), make()]];
+    Box independent = make();
+    vector<Box> right = vector<Box>[independent, independent, independent];
+    vector<vector<Box>> built = vector<vector<Box>>[right, right];
     println(deep == built);
     deep[0][2].nested[1].push(4);
     println(deep == built);

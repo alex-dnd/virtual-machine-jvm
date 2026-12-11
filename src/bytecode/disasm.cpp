@@ -189,7 +189,7 @@ std::string string_at(const Module &module, Id id) {
 }
 
 std::string class_name(const Module &module, Id id) {
-    return id < module.classes.size() ? string_at(module, module.classes[id].name)
+    return id < module.classes.size() ? escape(string_at(module, module.classes[id].name))
                                       : std::string{"?"};
 }
 
@@ -197,10 +197,11 @@ std::string function_name(const Module &module, Id id) {
     if (id >= module.functions.size())
         return "?";
     const auto &function = module.functions[id];
+    const auto name = escape(string_at(module, function.name));
     if (function.kind == FunctionKind::Method &&
         function.owner < module.classes.size())
-        return class_name(module, function.owner) + "." + string_at(module, function.name);
-    return string_at(module, function.name);
+        return class_name(module, function.owner) + "." + name;
+    return name;
 }
 
 bool has_operand(Opcode opcode) {

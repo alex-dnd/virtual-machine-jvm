@@ -7,10 +7,6 @@ namespace egg::vm::detail {
 
 void Machine::invalid(const char *message) { throw Fault{ErrorKind::InvalidBytecode, message}; }
 
-void Machine::unsupported() {
-    throw Fault{ErrorKind::Unsupported, "Instruction or value requires char, vector or class support"};
-}
-
 std::optional<Diagnostic> Machine::run() {
     push_frame(module_.entry, {});
     while (!frames_.empty()) {
@@ -151,7 +147,7 @@ void Machine::step(const Instruction &op) {
         else if (const auto *text = std::get_if<TextValue>(&constant))
             push(make_text(text->ascii));
         else
-            unsupported();
+            invalid("Invalid constant value");
         return;
     }
     case Opcode::Default:
@@ -223,6 +219,8 @@ void Machine::step(const Instruction &op) {
     case Opcode::ExitText:
         throw Fault{ErrorKind::Exit, std::get<TextValue>(module_.constants[arg]).ascii};
     case Opcode::MakeVector: {
+        if (op.second_operand > frame().stack.size())
+            invalid("Not enough elements on the operand stack for MAKE_VECTOR");
         std::vector<Value> elements;
         elements.reserve(op.second_operand);
         for (Id index = 0; index < op.second_operand; ++index)

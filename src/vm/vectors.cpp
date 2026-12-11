@@ -36,7 +36,7 @@ Value Machine::default_value(Id type) {
     default:
         if (is_vector(module_, type))
             return make_vector(type, {});
-        unsupported();
+        invalid("Type has no default value");
     }
 }
 

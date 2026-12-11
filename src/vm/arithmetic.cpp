@@ -120,7 +120,7 @@ void Machine::compare(Id comparison, Id type) {
         return;
     }
     if (type != 1)
-        unsupported();
+        invalid("Invalid comparison type");
     const auto right = pop_int();
     const auto left = pop_int();
     switch (operation) {

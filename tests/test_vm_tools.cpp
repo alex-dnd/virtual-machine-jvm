@@ -180,3 +180,86 @@ TEST_CASE("T8-07 trace does not change output and ends at the failing instructio
     CHECK(failure->kind == vm::ErrorKind::Runtime);
     CHECK(last_line(failing_journal.str()).find("BUILTIN VEC_POP") != std::string::npos);
 }
+
+TEST_CASE("T8-08 assembler rejects a second entry directive", "[vm][tools][iter8]") {
+    const std::string program = R"asm(type 0 void
+type 1 int
+type 2 bool
+type 3 char
+type 4 vector 3
+function 0 "main" global none 0 0
+0 RETURN
+)asm";
+    for (const auto *entry : {"0", "4294967295"}) {
+        CAPTURE(entry);
+        const auto result =
+            bytecode::assemble(program + "entry " + entry + "\n  entry 0\n", "duplicate.asm");
+        const auto *error = std::get_if<bytecode::AsmDiagnostic>(&result);
+        REQUIRE(error);
+        CHECK(error->source_name == "duplicate.asm");
+        CHECK(error->range.begin.line == 9);
+        CHECK(error->range.begin.column == 3);
+        CHECK(error->message == "Duplicate entry directive");
+    }
+}
+
+TEST_CASE("T8-09 assembler locates an invalid jump target in the source", "[vm][tools][iter8]") {
+    const auto result = bytecode::assemble(R"asm(type 0 void
+type 1 int
+type 2 bool
+type 3 char
+type 4 vector 3
+function 0 "main" global none 0 0
+0 JUMP 10
+1 RETURN
+entry 0
+)asm",
+                                           "bad_jump.asm");
+    const auto *error = std::get_if<bytecode::AsmDiagnostic>(&result);
+    REQUIRE(error);
+    CHECK(error->source_name == "bad_jump.asm");
+    CHECK(error->range.begin.line == 7);
+    CHECK(error->range.begin.column == 1);
+    CHECK(error->message.find("Jump target is outside its function") != std::string::npos);
+}
+
+TEST_CASE("T8-10 escaped names survive disassembly and stay on one trace line",
+          "[vm][tools][iter8]") {
+    const auto original = assemble_text(R"asm(type 0 void
+type 1 int
+type 2 bool
+type 3 char
+type 4 vector 3
+type 5 class 0
+class 0 "Box\nname" ctor none
+field 0 "field\tname" 1
+method 0
+constant 0 int 42
+function 0 "read\r\nvalue" method 0 1 0
+0 CONST 0
+1 RETURN_VALUE
+function 1 "main" global none 0 0
+slot 5
+0 CONSTRUCT 0
+1 STORE_LOCAL 0
+2 LOCAL_PLACE 0
+3 CALL_METHOD 0
+4 BUILTIN PRINTLN
+5 RETURN
+entry 1
+)asm");
+    const auto listing = bytecode::disassemble(original);
+    const auto rebuilt = assemble_text(listing);
+    CHECK(bytecode::disassemble(rebuilt) == listing);
+    CHECK(rebuilt.strings[rebuilt.classes[0].name] == "Box\nname");
+    CHECK(rebuilt.strings[rebuilt.classes[0].fields[0].name] == "field\tname");
+    CHECK(rebuilt.strings[rebuilt.functions[0].name] == "read\r\nvalue");
+
+    std::istringstream input;
+    std::ostringstream output;
+    std::ostringstream journal;
+    const auto error = vm::run(rebuilt, input, output, &journal);
+    REQUIRE_FALSE(error);
+    CHECK(output.str() == "42\n");
+    CHECK(journal.str().find(R"(Box\x0Aname.read\x0D\x0Avalue 0: CONST)") != std::string::npos);
+}

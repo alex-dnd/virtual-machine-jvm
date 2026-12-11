@@ -153,7 +153,6 @@ private:
     bool equal_values(const Value &left, const Value &right) const;
 
     [[noreturn]] static void invalid(const char *message);
-    [[noreturn]] static void unsupported();
 
     const bytecode::Module &module_;
     std::istream &input_;
