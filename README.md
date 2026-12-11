@@ -6,12 +6,22 @@ Egg — небольшой язык программирования со сво
 
 ## Быстрый старт
 
-Понадобятся CMake 3.20 или новее и компилятор с поддержкой C++17. Выполните команды из корня репозитория.
+Понадобятся CMake 3.20 или новее и компилятор с поддержкой C++17. Из корня репозитория можно собрать проект одной командой через [`just`](justfile).
 
 ```sh
-cmake -S . -B build -DBUILD_TESTING=OFF
-cmake --build build --parallel
+just build
+```
 
+Та же сборка через CMake.
+
+```sh
+cmake -S . -B build
+cmake --build build --parallel
+```
+
+При первой сборке CMake скачивает Catch2 с GitHub для тестов. После сборки запустите пример с факториалами.
+
+```sh
 ./build/egg compile examples/factorial_sum.egg -o build/factorial_sum.boiled
 ./build/egg run build/factorial_sum.boiled
 ```
@@ -52,15 +62,20 @@ fn main() {
 
 ## Тесты
 
-При первой сборке с тестами CMake скачивает Catch2 с GitHub.
+`just test` собирает проект и запускает тесты. На GCC или Clang `just sanitize` запускает их с AddressSanitizer и UndefinedBehaviorSanitizer.
+
+```sh
+just test
+just sanitize
+```
+
+Те же проверки доступны через CMake и CTest. Для санитайзеров добавьте `-DEGG_SANITIZE=ON` при конфигурации.
 
 ```sh
 cmake -S . -B build -DBUILD_TESTING=ON
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
-
-На GCC или Clang можно дополнительно включить AddressSanitizer и UndefinedBehaviorSanitizer с помощью `-DEGG_SANITIZE=ON`.
 
 ## Документация и участие
 
