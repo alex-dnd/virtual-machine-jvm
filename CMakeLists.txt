@@ -245,6 +245,7 @@ add_library(egg_vm
   src/vm/heap.cpp
   src/vm/io.cpp
   src/vm/machine.cpp
+  src/vm/places.cpp
   src/vm/value.cpp
 )
 target_link_libraries(egg_vm PUBLIC egg_bytecode)

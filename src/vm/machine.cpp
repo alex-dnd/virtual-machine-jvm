@@ -57,9 +57,9 @@ Value Machine::pop_value() {
 }
 
 Place Machine::pop_place() {
-    const auto item = pop();
-    if (const auto *place = std::get_if<Place>(&item))
-        return *place;
+    auto item = pop();
+    if (auto *place = std::get_if<Place>(&item))
+        return std::move(*place);
     invalid("Expected a place on the operand stack");
 }
 
@@ -78,39 +78,6 @@ bool Machine::pop_bool() {
 }
 
 void Machine::push(Value value) { frame().stack.emplace_back(std::move(value)); }
-
-std::optional<Value> &Machine::slot(const Place &place) {
-    if (place.frame >= frames_.size() || place.slot >= frames_[place.frame].slots.size())
-        invalid("Invalid local place");
-    return frames_[place.frame].slots[place.slot];
-}
-
-Value &Machine::read(const Place &place) {
-    auto &value = slot(place);
-    if (!value)
-        invalid("Local slot is not live");
-    return *value;
-}
-
-void Machine::store(const Place &place, Value value) {
-    auto &target = slot(place);
-    const auto &fn = module_.functions[frames_[place.frame].function];
-    if (fn.slots[place.slot] != value.type())
-        invalid("Value type does not match the slot type");
-    target = std::move(value);
-}
-
-void Machine::end_local(Id id) {
-    const auto place = local(id);
-    (void)read(place);
-    const auto &stack = frame().stack;
-    if (std::any_of(stack.begin(), stack.end(), [place](const auto &item) {
-            const auto *other = std::get_if<Place>(&item);
-            return other && other->frame == place.frame && other->slot == place.slot;
-        }))
-        invalid("Cannot end a slot while a place refers to it");
-    slot(place).reset();
-}
 
 void Machine::push_frame(Id id, std::vector<Value> parameters) {
     const auto &fn = module_.functions[id];
@@ -181,10 +148,10 @@ void Machine::step(const Instruction &op) {
             unsupported();
         return;
     case Opcode::LoadLocal:
-        push(read(local(arg)));
+        push(place_root(local(arg)));
         return;
     case Opcode::StoreLocal:
-        store(local(arg), pop_value());
+        store_local(arg, pop_value());
         return;
     case Opcode::EndLocal:
         end_local(arg);
@@ -193,21 +160,20 @@ void Machine::step(const Instruction &op) {
         (void)pop_value();
         return;
     case Opcode::LocalPlace: {
-        const auto place = local(arg);
-        (void)read(place);
-        frame().stack.emplace_back(place);
+        auto place = local(arg);
+        (void)place_root(place);
+        frame().stack.emplace_back(std::move(place));
         return;
     }
+    case Opcode::IndexPlace:
+        index_place();
+        return;
     case Opcode::ReadPlace:
-        push(read(pop_place()));
+        push(resolve_read(pop_place()));
         return;
-    case Opcode::WritePlace: {
-        auto value = pop_value();
-        const auto place = pop_place();
-        (void)read(place);
-        store(place, std::move(value));
+    case Opcode::WritePlace:
+        write_place();
         return;
-    }
     case Opcode::IAdd:
     case Opcode::ISub:
     case Opcode::IMul:
@@ -244,7 +210,6 @@ void Machine::step(const Instruction &op) {
         throw Fault{ErrorKind::Exit, std::get<TextValue>(module_.constants[arg]).ascii};
     case Opcode::ThisPlace:
     case Opcode::FieldPlace:
-    case Opcode::IndexPlace:
     case Opcode::MakeVector:
     case Opcode::CallMethod:
     case Opcode::Construct:
