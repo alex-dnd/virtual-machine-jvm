@@ -90,6 +90,19 @@ TEST_CASE("T8-03 assembler reports an unknown mnemonic with a position", "[vm][t
     CHECK(error->message.find("Unknown mnemonic") != std::string::npos);
 }
 
+TEST_CASE("Char conversions survive disassembly and assembly", "[vm][tools]") {
+    const auto module = source_module("fn main() { char c = 'A' + 129; println(c); }");
+    const auto text = bytecode::disassemble(module);
+    CHECK(text.find("CHAR_TO_INT") != std::string::npos);
+    CHECK(text.find("INT_TO_CHAR") != std::string::npos);
+
+    const auto rebuilt = assemble_text(text);
+    CHECK(bytecode::disassemble(rebuilt) == text);
+    const auto run = execute(rebuilt);
+    REQUIRE_FALSE(run.error);
+    CHECK(run.output == "B\n");
+}
+
 TEST_CASE("T8-04 assembler reports an unknown label with a position", "[vm][tools][iter8]") {
     const auto result = bytecode::assemble(
         "function 0 \"main\" global none 0 0\n"

@@ -163,6 +163,8 @@ u32 end_column
 | 0x1D | RETURN_VALUE | — |
 | 0x1E | BUILTIN | builtin_id |
 | 0x1F | EXIT_TEXT | constant_id текстовой константы |
+| 0x20 | CHAR_TO_INT | — |
+| 0x21 | INT_TO_CHAR | — |
 
 `MAKE_VECTOR` указывает на тип результирующего вектора. Тип входных элементов берётся из этой записи TYPES. Для сравнения `comparison_id` принимает значения от 0 до 5 в порядке `EQ, NE, LT, LE, GT, GE`. Неизвестные значения отклоняются.
 

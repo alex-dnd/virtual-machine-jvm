@@ -6,6 +6,22 @@
 
 namespace egg::detail {
 
+bool Analyzer::convert(const ast::Expr &expr, const SemanticType &actual,
+                       const SemanticType &target, ConversionContext context) {
+    if (actual == target)
+        return true;
+    if (actual == SemanticType::Char && target == SemanticType::Int) {
+        info_.implicit_conversions.insert_or_assign(&expr, SemanticType::Int);
+        return true;
+    }
+    if (context == ConversionContext::Storage &&
+        actual == SemanticType::Int && target == SemanticType::Char) {
+        info_.implicit_conversions.insert_or_assign(&expr, SemanticType::Char);
+        return true;
+    }
+    return false;
+}
+
 std::optional<SemanticType> Analyzer::expression(const ast::Expr &expr) {
     const auto annotate = [this, &expr](SemanticType type) {
         info_.expression_types.insert_or_assign(&expr, type);
@@ -108,7 +124,7 @@ std::optional<SemanticType> Analyzer::expression(const ast::Expr &expr) {
                 }
 
                 if (node.op == ast::UnaryOp::Negate &&
-                    *operand_type == SemanticType::Int)
+                    convert(*node.operand, *operand_type, SemanticType::Int))
                     return annotate(SemanticType::Int);
                 if (node.op == ast::UnaryOp::LogicalNot &&
                     *operand_type == SemanticType::Bool)
@@ -128,8 +144,8 @@ std::optional<SemanticType> Analyzer::expression(const ast::Expr &expr) {
                 case ast::BinaryOp::Remainder:
                 case ast::BinaryOp::Add:
                 case ast::BinaryOp::Subtract:
-                    if (*left_type == SemanticType::Int &&
-                        *right_type == SemanticType::Int)
+                    if (convert(*node.left, *left_type, SemanticType::Int) &&
+                        convert(*node.right, *right_type, SemanticType::Int))
                         return annotate(SemanticType::Int);
                     return invalid_type(node.operator_range);
 
@@ -137,16 +153,17 @@ std::optional<SemanticType> Analyzer::expression(const ast::Expr &expr) {
                 case ast::BinaryOp::LessEqual:
                 case ast::BinaryOp::Greater:
                 case ast::BinaryOp::GreaterEqual:
-                    if (*left_type == *right_type &&
-                        (*left_type == SemanticType::Int ||
-                         *left_type == SemanticType::Char))
+                    if ((*left_type == SemanticType::Char && *right_type == SemanticType::Char) ||
+                        (convert(*node.left, *left_type, SemanticType::Int) &&
+                         convert(*node.right, *right_type, SemanticType::Int)))
                         return annotate(SemanticType::Bool);
                     return invalid_type(node.operator_range);
 
                 case ast::BinaryOp::Equal:
                 case ast::BinaryOp::NotEqual:
-                    if (*left_type == *right_type &&
-                        *left_type != SemanticType::Void)
+                    if ((*left_type == *right_type && *left_type != SemanticType::Void) ||
+                        (convert(*node.left, *left_type, SemanticType::Int) &&
+                         convert(*node.right, *right_type, SemanticType::Int)))
                         return annotate(SemanticType::Bool);
                     return invalid_type(node.operator_range);
 
@@ -215,7 +232,7 @@ std::optional<SemanticType> Analyzer::expression(const ast::Expr &expr) {
                 const auto index_type = expression(*node.index);
                 if (!index_type)
                     return std::nullopt;
-                if (*index_type != SemanticType::Int) {
+                if (!convert(*node.index, *index_type, SemanticType::Int)) {
                     fail(SemanticError::InvalidType, node.index->range,
                          "Vector index must have type int");
                     return std::nullopt;
@@ -237,7 +254,7 @@ std::optional<SemanticType> Analyzer::expression(const ast::Expr &expr) {
                     const auto actual_type = expression(*element);
                     if (!actual_type)
                         return std::nullopt;
-                    if (*actual_type != *element_type) {
+                    if (!convert(*element, *actual_type, *element_type, ConversionContext::Storage)) {
                         fail(SemanticError::InvalidType, element->range,
                              "Vector element type does not match its declared type");
                         return std::nullopt;

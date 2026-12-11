@@ -83,7 +83,12 @@ Id Generator::type_id(const SemanticType &type) {
     return 0;
 }
 
-Id Generator::type_of(const ast::Expr &expr) { return type_id(info_.expression_types.at(&expr)); }
+Id Generator::type_of(const ast::Expr &expr) {
+    const auto conversion = info_.implicit_conversions.find(&expr);
+    if (conversion != info_.implicit_conversions.end())
+        return type_id(conversion->second);
+    return type_id(info_.expression_types.at(&expr));
+}
 
 void Generator::declare_classes() {
     for (const auto &decl : program_.declarations) {

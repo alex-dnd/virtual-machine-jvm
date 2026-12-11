@@ -39,7 +39,8 @@ std::optional<Flow> Analyzer::statement(const ast::Stmt &stmt) {
                     const auto initializer_type = expression(*node.initializer);
                     if (!initializer_type)
                         return std::nullopt;
-                    if (*initializer_type != *type) {
+                    if (!convert(*node.initializer, *initializer_type, *type,
+                                 ConversionContext::Storage)) {
                         fail(SemanticError::InvalidType, node.initializer->range,
                              "Initializer type does not match the variable type");
                         return std::nullopt;
@@ -72,7 +73,7 @@ std::optional<Flow> Analyzer::statement(const ast::Stmt &stmt) {
                 const auto value_type = expression(*node.value);
                 if (!value_type)
                     return std::nullopt;
-                if (*target_type != *value_type) {
+                if (!convert(*node.value, *value_type, *target_type, ConversionContext::Storage)) {
                     fail(SemanticError::InvalidType, node.value->range,
                          "Assigned value type does not match the target type");
                     return std::nullopt;
@@ -150,7 +151,7 @@ std::optional<Flow> Analyzer::statement(const ast::Stmt &stmt) {
                          "Void function cannot return a value");
                     return std::nullopt;
                 }
-                if (*returned_type != return_type_) {
+                if (!convert(*node.value, *returned_type, return_type_)) {
                     fail(SemanticError::InvalidType, node.value->range,
                          "Returned value does not match the function result type");
                     return std::nullopt;

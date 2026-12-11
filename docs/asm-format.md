@@ -95,6 +95,7 @@ entry <function_id>
 | `FIELD_PLACE` | `field_index` |
 | `MAKE_VECTOR` | `vector_type_id`, `element_count` |
 | `IADD`, `ISUB`, `IMUL`, `IDIV`, `IREM`, `INEG`, `NOT` | — |
+| `CHAR_TO_INT`, `INT_TO_CHAR` | — |
 | `CMP` | `EQ`, `NE`, `LT`, `LE`, `GT`, `GE`, затем `type_id` |
 | `JUMP`, `JUMP_IF_TRUE`, `JUMP_IF_FALSE` | `label` или `pc` |
 | `CALL`, `CALL_METHOD` | `function_id` |

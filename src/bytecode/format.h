@@ -42,6 +42,8 @@ inline std::optional<unsigned> operand_count(Opcode opcode) {
     case Opcode::Not:
     case Opcode::Return:
     case Opcode::ReturnValue:
+    case Opcode::CharToInt:
+    case Opcode::IntToChar:
         return 0;
     }
     return std::nullopt;

@@ -21,6 +21,40 @@ TEST_CASE("V7-01 char is ordered by ASCII code", "[vm][iter7]") {
                   "true\nfalse\ntrue\ntrue\ntrue\ntrue\n");
 }
 
+TEST_CASE("Char converts to int in arithmetic and narrows on storage", "[vm]") {
+    expect_output(R"egg(class Box {
+    char letter;
+}
+
+fn identity(int value) -> int { return value; }
+fn ascii_a() -> int { return 'a'; }
+
+fn main() {
+    char letter = 'z';
+    int base = read_int();
+    letter = (letter + base - 'a') % 26 + 'a';
+    println(letter);
+
+    Box box = Box();
+    box.letter = 193;
+    vector<char> text = vector<char>[194];
+    text.push(195);
+    text['\0'] = box.letter + 1;
+    println(text);
+
+    char low = -1;
+    char zero = 128;
+    char min = -9223372036854775808;
+    char max = 9223372036854775807;
+    println(low == 127 && 0 == zero && min == zero && max == low);
+    println(-'A' < -64 && 64 < box.letter);
+    int code = (letter);
+    println(code == ascii_a() && identity('a') == code);
+}
+)egg",
+                  "a\nBC\ntrue\ntrue\ntrue\n", "1\n");
+}
+
 TEST_CASE("V7-02 char and text are printed as raw ASCII bytes", "[vm][iter7]") {
     expect_output(R"egg(fn main() {
     char c = 'x';

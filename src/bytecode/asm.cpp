@@ -74,6 +74,8 @@ std::optional<Opcode> opcode_from_name(std::string_view name) {
         {"RETURN_VALUE", Opcode::ReturnValue},
         {"BUILTIN", Opcode::Builtin},
         {"EXIT_TEXT", Opcode::ExitText},
+        {"CHAR_TO_INT", Opcode::CharToInt},
+        {"INT_TO_CHAR", Opcode::IntToChar},
     };
     for (const auto &[text, opcode] : names)
         if (text == name)

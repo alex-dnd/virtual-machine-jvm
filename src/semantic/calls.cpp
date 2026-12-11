@@ -19,7 +19,8 @@ std::optional<SemanticType> Analyzer::call(const ast::CallExpr &expr) {
 
     const auto invoke = [this, &expr, &resolve, &invalid_call](
                             const std::vector<SemanticType> &parameters,
-                            CallTarget target, SemanticType result, SourceRange range)
+                            CallTarget target, SemanticType result, SourceRange range,
+                            ConversionContext context = ConversionContext::Value)
         -> std::optional<SemanticType> {
         if (expr.arguments.size() != parameters.size())
             return invalid_call(range, "Wrong number of arguments");
@@ -28,7 +29,7 @@ std::optional<SemanticType> Analyzer::call(const ast::CallExpr &expr) {
             const auto actual = expression(*argument);
             if (!actual)
                 return std::nullopt;
-            if (*actual != parameters[index])
+            if (!convert(*argument, *actual, parameters[index], context))
                 return invalid_call(argument->range, "Argument has an incompatible type");
         }
         return resolve(target, std::move(result));
@@ -109,7 +110,8 @@ std::optional<SemanticType> Analyzer::call(const ast::CallExpr &expr) {
             if (name == "empty")
                 return invoke({}, BuiltinFunction::VectorEmpty, SemanticType::Bool, range);
             if (name == "push")
-                return invoke({*element}, BuiltinFunction::VectorPush, SemanticType::Void, range);
+                return invoke({*element}, BuiltinFunction::VectorPush, SemanticType::Void,
+                              range, ConversionContext::Storage);
             if (name == "pop")
                 return invoke({}, BuiltinFunction::VectorPop, *element, range);
             if (name == "remove")

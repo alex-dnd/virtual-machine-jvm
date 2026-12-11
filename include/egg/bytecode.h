@@ -48,7 +48,9 @@ enum class Opcode : std::uint8_t {
     Return = 0x1C,
     ReturnValue = 0x1D,
     Builtin = 0x1E,
-    ExitText = 0x1F
+    ExitText = 0x1F,
+    CharToInt = 0x20,
+    IntToChar = 0x21
 };
 
 enum class Comparison : Id { Equal = 0, NotEqual, Less, LessEqual, Greater, GreaterEqual };

@@ -192,6 +192,18 @@ void Machine::step(const Instruction &op) {
     case Opcode::INeg:
         arithmetic(op.opcode);
         return;
+    case Opcode::CharToInt: {
+        const auto value = pop_value();
+        if (value.type() != 3)
+            invalid("Expected char on the operand stack");
+        push(Value(static_cast<std::int64_t>(value.as_char().ascii)));
+        return;
+    }
+    case Opcode::IntToChar: {
+        const auto value = static_cast<std::uint64_t>(pop_int());
+        push(Value(CharacterValue{static_cast<std::uint8_t>(value & 0x7F)}));
+        return;
+    }
     case Opcode::Not:
         push(Value(!pop_bool()));
         return;

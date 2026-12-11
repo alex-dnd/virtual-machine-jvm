@@ -68,8 +68,11 @@ private:
     std::optional<LocalBinding> lookup_local(const ast::Identifier &name);
 
     // expressions.cpp: тип и аннотации каждого вычисляемого выражения.
+    enum class ConversionContext { Value, Storage };
     std::optional<SemanticType> expression(const ast::Expr &expr);
     std::optional<SemanticType> call(const ast::CallExpr &expr);
+    bool convert(const ast::Expr &expr, const SemanticType &actual, const SemanticType &target,
+                 ConversionContext context = ConversionContext::Value);
 
     // statements.cpp: nullopt = ошибка, Stops = нет перехода к следующему оператору.
     std::optional<Flow> block(const ast::Block &body);

@@ -87,6 +87,8 @@ struct SemanticInfo {
     std::unordered_map<const ast::MemberExpr *, const ast::FieldDecl *> field_bindings;
     // Места хранения, включая this. Присваивание всему this запрещено.
     std::unordered_set<const ast::Expr *> places;
+    // Целевой тип неявного преобразования результата выражения.
+    std::unordered_map<const ast::Expr *, SemanticType::Primitive> implicit_conversions;
 };
 
 using SemanticResult = std::variant<SemanticInfo, SemanticDiagnostic>;

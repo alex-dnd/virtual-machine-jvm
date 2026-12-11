@@ -296,10 +296,15 @@ TEST_CASE("Семантика: char, текст и read_line имеют типы
     CHECK(a.ok());
 }
 
-TEST_CASE("Семантика: сравнение char разрешено, арифметика char запрещена",
+TEST_CASE("Семантика: char преобразуется в арифметике и при записи",
           "[semantic][spec]") {
     CHECK(analyze_source("fn main() { bool b = 'a' < 'z'; }").ok());
-    require_error(analyze_source("fn main() { char c = 'a' + 'b'; }"),
+    CHECK(analyze_source("fn main() { char c = 'a' + 'b'; }").ok());
+    require_error(analyze_source("fn main() { char c = 'a' + true; }"),
+                  SemanticError::InvalidType);
+    require_error(analyze_source("fn main() { take(65); } fn take(char c) {}"),
+                  SemanticError::InvalidCall);
+    require_error(analyze_source("fn main() {} fn letter() -> char { return 65; }"),
                   SemanticError::InvalidType);
 }
 

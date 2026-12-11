@@ -144,6 +144,11 @@ void Generator::value(const ast::Expr &expr) {
             }
         },
         expr.value);
+
+    const auto conversion = info_.implicit_conversions.find(&expr);
+    if (conversion != info_.implicit_conversions.end())
+        emit(conversion->second == SemanticType::Int ? Opcode::CharToInt : Opcode::IntToChar,
+             expr.range);
 }
 
 void Generator::binary(const ast::BinaryExpr &node) {

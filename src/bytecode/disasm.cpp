@@ -75,6 +75,10 @@ const char *opcode_name(Opcode opcode) {
         return "BUILTIN";
     case Opcode::ExitText:
         return "EXIT_TEXT";
+    case Opcode::CharToInt:
+        return "CHAR_TO_INT";
+    case Opcode::IntToChar:
+        return "INT_TO_CHAR";
     }
     return "?";
 }
