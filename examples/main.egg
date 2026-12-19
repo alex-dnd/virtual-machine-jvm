@@ -1,0 +1,39 @@
+class Crypter {
+
+    fn flip_letter(char letter, int base) -> char {
+        if (!(letter >= 'a' && letter <= 'z' || letter >= 'A' && letter <= 'Z')) {
+            return letter;
+        }
+        char new_letter = 'A';
+        if (letter <= 'Z') {
+            new_letter = (letter + base - 'A') % 26 + 'A';
+        }
+        else {
+            new_letter = (letter + base - 'a') % 26 + 'a';
+        }
+        return new_letter;
+    }
+
+    fn crypt(vector<char> message, int base) -> vector<char> {
+        int size = message.size;
+        int pointer = 0;
+        while (pointer < size) {
+            message[pointer] = this.flip_letter(message[pointer], base);
+            pointer = pointer + 1;
+        }
+        return message;
+    }
+
+    fn decrypt(vector<char> code, int base) -> vector<char> {
+        return this.crypt(code, -base);
+    }
+}
+
+
+fn main() {
+    Crypter c = Crypter();
+    vector<char> input = read_line();
+    int int_input = read_int();
+
+    println(c.crypt(input, int_input));
+}

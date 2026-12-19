@@ -1,0 +1,27 @@
+class Counter {
+    int value;
+
+    fn add(int amount) {
+        this.value = this.value + amount;
+    }
+}
+
+fn factorial(int n) -> int {
+    if (n <= 1) {
+        return 1;
+    }
+    return n * factorial(n - 1);
+}
+
+fn main() {
+    Counter counter = Counter();
+    vector<int> numbers = vector<int>[1, 2, 3, 4, 5];
+
+    int i = 0;
+    while (i < numbers.size) {
+        counter.add(factorial(numbers[i]));
+        i = i + 1;
+    }
+
+    println(counter.value);
+}

@@ -1,0 +1,9 @@
+// Общая приёмка итерации 7: копия вложенного вектора расширяется независимо от оригинала.
+fn main() {
+    vector<vector<int>> original = vector<vector<int>>[vector<int>[1, 2], vector<int>[3]];
+    vector<vector<int>> copy = original;
+    copy.push(vector<int>[4, 5, 6]);
+    copy[0].push(7);
+    println(original.size);
+    println(copy.size);
+}

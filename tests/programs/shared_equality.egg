@@ -1,0 +1,26 @@
+class Node {
+    int value;
+    vector<Node> children;
+}
+
+fn build(int depth) -> Node {
+    Node current;
+    int level = 0;
+    while (level < depth) {
+        Node next_node;
+        next_node.children.push(current);
+        next_node.children.push(current);
+        current = next_node;
+        level = level + 1;
+    }
+    return current;
+}
+
+fn main() {
+    Node first = build(50);
+    Node second = build(50);
+    println(first == second);
+    second.children[0].children[1].value = 9;
+    println(first == second);
+    println(first.children[0].children[1].value);
+}
